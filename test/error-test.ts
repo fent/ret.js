@@ -63,6 +63,7 @@ describe('Regexp Tokenizer Errors', () => {
 
   it('Bad custom character set', () => {
     testThrow('[abc', 'Unterminated character class');
+    testThrow('[abc\\', 'Unterminated character class');
   });
 
   describe('End of pattern', () => {

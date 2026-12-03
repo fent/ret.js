@@ -122,4 +122,16 @@ describe('tokenizeClass', () => {
       });
     });
   });
+
+  describe('Unterminated class', () => {
+    it('Throws SyntaxError when closing bracket is missing', () => {
+      assert.throws(
+        () => util.tokenizeClass('abc', '[abc'),
+        {
+          name: 'SyntaxError',
+          message: 'Invalid regular expression: /[abc/: Unterminated character class',
+        },
+      );
+    });
+  });
 });

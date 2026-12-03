@@ -1,8 +1,23 @@
-import * as util from './util';
-import { Group, types, Root, Token, Reference, Char, Repetition } from './types';
+import {
+  Group,
+  types,
+  Root,
+  Token,
+  Reference,
+  Char,
+  Position,
+  Repetition,
+  SetTokens,
+  Set as SetToken,
+} from './types';
 import * as sets from './sets';
 
 type ReferenceQueue = { reference: (Reference | Char), stack: Token[], index: number }[];
+type ReadResult<T> = { result: T, nextIndex: number };
+type MaybeReadResult<T> = ReadResult<T> | null;
+type EscapedToken = Char | Position | Reference | SetToken;
+type ClassToken = Char | SetToken;
+type RepetitionBounds = { min: number, max: number };
 
 /**
  * Valid opening characters for capture group names.
@@ -23,7 +38,285 @@ const modifierProperties = {
 const isModifier = (flag: string): flag is keyof typeof modifierProperties =>
   Object.prototype.hasOwnProperty.call(modifierProperties, flag);
 
-const digit = /\d/;
+// Maps `\cX` control escapes to their ASCII control code by index (`@` = 0, `A` = 1, ...).
+const CTRL = '@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^ ?';
+
+// ASCII '0' (48) through '9' (57).
+const isDigitCode = (charCode: number): boolean => charCode >= 48 && charCode <= 57;
+
+// Converts an ASCII hex digit char code to its numeric value (0-15), or -1 if invalid.
+const hexValue = (charCode: number): number => {
+  // '0'-'9' (48-57) -> 0-9
+  if (charCode >= 48 && charCode <= 57) return charCode - 48;
+  // 'A'-'F' (65-70) -> 10-15 (65 - 10 = 55)
+  if (charCode >= 65 && charCode <= 70) return charCode - 55;
+  // 'a'-'f' (97-102) -> 10-15 (97 - 10 = 87)
+  if (charCode >= 97 && charCode <= 102) return charCode - 87;
+  return -1;
+};
+
+const regexpError = (regexpStr: string, message: string): SyntaxError =>
+  new SyntaxError(`Invalid regular expression: /${regexpStr}/: ${message}`);
+
+const columnError = (regexpStr: string, message: string, col: number): SyntaxError =>
+  regexpError(regexpStr, `${message} at column ${col}`);
+
+const readNumber = (str: string, index: number): MaybeReadResult<number> => {
+  if (!isDigitCode(str.charCodeAt(index))) {
+    return null;
+  }
+
+  let value = 0;
+  let nextIndex = index;
+  while (nextIndex < str.length && isDigitCode(str.charCodeAt(nextIndex))) {
+    // Subtract ASCII '0' (48) to convert digit char code to 0-9.
+    value = (value * 10) + (str.charCodeAt(nextIndex) - 48);
+    nextIndex++;
+  }
+
+  return { result: value, nextIndex };
+};
+
+const readHex = (str: string, index: number, length: number): MaybeReadResult<number> => {
+  if (index + length > str.length) {
+    return null;
+  }
+
+  let value = 0;
+  for (let i = index; i < index + length; i++) {
+    const digitVal = hexValue(str.charCodeAt(i));
+    if (digitVal === -1) {
+      return null;
+    }
+    value = (value * 16) + digitVal;
+  }
+
+  return { result: value, nextIndex: index + length };
+};
+
+const readEscapedChar = (str: string, slashIndex: number): MaybeReadResult<number> => {
+  switch (str[slashIndex + 1]) {
+    case 'u':
+      return readHex(str, slashIndex + 2, 4);
+
+    case 'x':
+      return readHex(str, slashIndex + 2, 2);
+
+    case 'c': {
+      const ch = str[slashIndex + 2];
+      const value = ch ? CTRL.indexOf(ch.toUpperCase()) : -1;
+      return value === -1 ? null : { result: value, nextIndex: slashIndex + 3 };
+    }
+
+    // NUL, TAB, LF, VT, FF, CR ASCII codes.
+    case '0':
+      return { result: 0, nextIndex: slashIndex + 2 };
+
+    case 't':
+      return { result: 9, nextIndex: slashIndex + 2 };
+
+    case 'n':
+      return { result: 10, nextIndex: slashIndex + 2 };
+
+    case 'v':
+      return { result: 11, nextIndex: slashIndex + 2 };
+
+    case 'f':
+      return { result: 12, nextIndex: slashIndex + 2 };
+
+    case 'r':
+      return { result: 13, nextIndex: slashIndex + 2 };
+
+    default:
+      return null;
+  }
+};
+
+const readSet = (escapedType: string): SetToken | null => {
+  switch (escapedType) {
+    case 'w':
+      return sets.words();
+    case 'W':
+      return sets.notWords();
+    case 'd':
+      return sets.ints();
+    case 'D':
+      return sets.notInts();
+    case 's':
+      return sets.whitespace();
+    case 'S':
+      return sets.notWhitespace();
+    default:
+      return null;
+  }
+};
+
+function readEscapedToken(str: string, slashIndex: number, inClass: true): ReadResult<ClassToken>;
+function readEscapedToken(str: string, slashIndex: number, inClass: false): ReadResult<EscapedToken>;
+function readEscapedToken(str: string, slashIndex: number, inClass: boolean): ReadResult<EscapedToken> {
+  const escapedType = str[slashIndex + 1];
+  const setToken = readSet(escapedType);
+  if (setToken) {
+    return { result: setToken, nextIndex: slashIndex + 2 };
+  }
+
+  if (inClass) {
+    // Character classes treat \b as backspace (ASCII 8) instead of a word boundary.
+    if (escapedType === 'b') {
+      return { result: { type: types.CHAR, value: 8 }, nextIndex: slashIndex + 2 };
+    }
+  } else {
+    if (escapedType === 'b' || escapedType === 'B') {
+      return {
+        result: { type: types.POSITION, value: escapedType },
+        nextIndex: slashIndex + 2,
+      };
+    }
+
+    // Outside character classes, decimal escapes are parsed as references first
+    // and only normalized to chars later if there are not enough capture groups.
+    if (escapedType !== '0') {
+      const reference = readNumber(str, slashIndex + 1);
+      if (reference) {
+        return {
+          result: { type: types.REFERENCE, value: reference.result },
+          nextIndex: reference.nextIndex,
+        };
+      }
+    }
+  }
+
+  // Unrecognized or incomplete escapes (e.g. `\a`, `\xZZ`) fall back to the literal character.
+  const decoded = readEscapedChar(str, slashIndex);
+  return {
+    result: {
+      type: types.CHAR,
+      value: decoded ? decoded.result : str.charCodeAt(slashIndex + 1),
+    },
+    nextIndex: decoded ? decoded.nextIndex : slashIndex + 2,
+  };
+}
+
+const readClassToken = (str: string, index: number): ReadResult<ClassToken> => {
+  if (str[index] === '\\') {
+    return readEscapedToken(str, index, true);
+  }
+
+  return {
+    result: { type: types.CHAR, value: str.charCodeAt(index) },
+    nextIndex: index + 1,
+  };
+};
+
+const tokenizeClassAt = (str: string, index: number, regexpStr: string): [SetTokens, number] => {
+  const tokens: SetTokens = [];
+  let i = index;
+
+  while (i < str.length) {
+    if (str[i] === ']') {
+      return [tokens, i + 1];
+    }
+
+    // Trailing backslash at end of pattern cannot close the class.
+    if (str[i] === '\\' && i + 1 >= str.length) {
+      break;
+    }
+
+    const first = readClassToken(str, i);
+    if (
+      first.result.type === types.CHAR &&
+      str[first.nextIndex] === '-' &&
+      first.nextIndex + 1 < str.length &&
+      str[first.nextIndex + 1] !== ']'
+    ) {
+      // Only char-to-char pairs become ranges; predefined sets keep the dash literal.
+      const second = readClassToken(str, first.nextIndex + 1);
+      if (second.result.type === types.CHAR) {
+        tokens.push({
+          type: types.RANGE,
+          from: first.result.value,
+          to: second.result.value,
+        });
+        i = second.nextIndex;
+        continue;
+      }
+    }
+
+    tokens.push(first.result);
+    i = first.nextIndex;
+  }
+
+  throw regexpError(regexpStr, 'Unterminated character class');
+};
+
+const readRepetition = (str: string, index: number): MaybeReadResult<RepetitionBounds> => {
+  const min = readNumber(str, index);
+  if (!min) {
+    return null;
+  }
+
+  if (str[min.nextIndex] === '}') {
+    return { result: { min: min.result, max: min.result }, nextIndex: min.nextIndex + 1 };
+  }
+
+  if (str[min.nextIndex] !== ',') {
+    return null;
+  }
+
+  // `{n,}` is open-ended, while `{n,m}` requires a second parsed integer.
+  if (str[min.nextIndex + 1] === '}') {
+    return { result: { min: min.result, max: Infinity }, nextIndex: min.nextIndex + 2 };
+  }
+
+  const max = readNumber(str, min.nextIndex + 1);
+  if (!max || str[max.nextIndex] !== '}') {
+    return null;
+  }
+
+  return { result: { min: min.result, max: max.result }, nextIndex: max.nextIndex + 1 };
+};
+
+// Group names accept literal characters and `\uXXXX` escapes (including `\u003E` for `>`).
+const readGroupNameChar = (str: string, index: number): ReadResult<string> => {
+  if (str[index] === '\\' && str[index + 1] === 'u') {
+    const hex = readHex(str, index + 2, 4);
+    if (hex) {
+      return { result: String.fromCharCode(hex.result), nextIndex: hex.nextIndex };
+    }
+  }
+  return { result: str[index], nextIndex: index + 1 };
+};
+
+const readGroupName = (str: string, index: number, regexpStr: string): ReadResult<string> => {
+  const first = readGroupNameChar(str, index);
+  if (!first.result || !captureGroupFirstChar.test(first.result)) {
+    throw columnError(
+      regexpStr,
+      `Invalid capture group name, character '${str[index]}' after '<'`,
+      index + 1,
+    );
+  }
+
+  let name = first.result;
+  let i = first.nextIndex;
+  while (i < str.length) {
+    const next = readGroupNameChar(str, i);
+    if (!captureGroupChars.test(next.result)) {
+      if (next.result === '>') {
+        return { result: name, nextIndex: next.nextIndex };
+      }
+      break;
+    }
+    name += next.result;
+    i = next.nextIndex;
+  }
+
+  throw columnError(
+    regexpStr,
+    `Unclosed capture group name, expected '>', found '${str[i]}'`,
+    i + 1,
+  );
+};
 
 /**
  * Tokenizes a regular expression (that is currently a string)
@@ -43,31 +336,21 @@ export const tokenizer = (regexpStr: string): Root => {
   let referenceQueue: ReferenceQueue = [];
   let groupCount = 0;
 
-  const repeatErr = (col: number) => {
-    throw new SyntaxError(
-      `Invalid regular expression: /${
-        regexpStr
-      }/: Nothing to repeat at column ${col - 1}`,
-    );
+  const repeatError = (col: number): SyntaxError =>
+    columnError(regexpStr, 'Nothing to repeat', col - 1);
+
+  const pushRepetition = (min: number, max: number, col: number) => {
+    if (last.length === 0) {
+      throw repeatError(col);
+    }
+
+    last.push({
+      type: types.REPETITION,
+      min,
+      max,
+      value: last.pop(),
+    });
   };
-
-  const modifierErr = (message: string, index: number): never => {
-    const column = sourceMap[index] ?? regexpStr.length;
-    throw new SyntaxError(`Invalid regular expression: /${regexpStr}/: ${message} at column ${column}`);
-  };
-
-  // Syntax characters must be written literally, even though escapes in the body are decoded.
-  const isLiteral = (index: number): boolean => regexpStr[sourceMap[index]] === str[index];
-
-  // Group names may also use `\u` escapes, but no other escape.
-  const isLiteralOrUnicodeEscape = (index: number): boolean =>
-    isLiteral(index) || regexpStr.startsWith('\\u', sourceMap[index]);
-  const isNameChar = (pattern: RegExp, index: number): boolean =>
-    pattern.test(str[index]) && isLiteralOrUnicodeEscape(index);
-
-  // Group name errors report the character as written, at its 1-based column in the source.
-  const sourceChar = (index: number): string => regexpStr[sourceMap[index]];
-  const sourceColumn = (index: number): number => (sourceMap[index] ?? regexpStr.length) + 1;
 
   const tokenizeModifiers = (group: Group, index: number): number => {
     const modifier: Group['modifier'] = {
@@ -77,19 +360,18 @@ export const tokenizer = (regexpStr: string): Root => {
     };
     let enable = true;
     let hasFlag = false;
-    while (index < str.length) {
-      const flag = str[index];
-      if (!isLiteral(index)) break;
+    while (index < regexpStr.length) {
+      const flag = regexpStr[index];
       if (isModifier(flag)) {
         const property = modifierProperties[flag];
         if (modifier[property] !== null) {
-          modifierErr('Repeated flag in flag group', index);
+          throw columnError(regexpStr, 'Repeated flag in flag group', index);
         }
         modifier[property] = enable;
         hasFlag = true;
       } else if (flag === '-') {
         if (!enable) {
-          modifierErr('Multiple dashes in flag group', index);
+          throw columnError(regexpStr, 'Multiple dashes in flag group', index);
         }
         enable = false;
       } else {
@@ -97,89 +379,39 @@ export const tokenizer = (regexpStr: string): Root => {
       }
       index++;
     }
-    if (!hasFlag && str[index] === ':' && isLiteral(index)) {
-      modifierErr('Invalid flag group', index);
+    if (!hasFlag && regexpStr[index] === ':') {
+      throw columnError(regexpStr, 'Invalid flag group', index);
     }
-    if (str[index] !== ':' || !isLiteral(index)) {
-      modifierErr('Invalid group', index);
+    if (regexpStr[index] !== ':') {
+      throw columnError(regexpStr, 'Invalid group', index);
     }
     group.modifier = modifier;
     group.remember = false;
     return index + 1;
   };
 
-  // Decode a few escaped characters.
-  const sourceMap: number[] = [];
-  let str = util.strToChars(regexpStr, sourceMap);
+  const str = regexpStr;
 
   // Iterate through each character in string.
   while (i < str.length) {
     switch (c = str[i++]) {
       // Handle escaped characters, inclues a few sets.
-      case '\\':
+      case '\\': {
         if (i === str.length) {
-          throw new SyntaxError(
-            `Invalid regular expression: /${
-              regexpStr
-            }/: \\ at end of pattern`,
-          );
+          throw regexpError(regexpStr, '\\ at end of pattern');
         }
-        switch (c = str[i++]) {
-          case 'b':
-            last.push({ type: types.POSITION, value: 'b' });
-            break;
-
-          case 'B':
-            last.push({ type: types.POSITION, value: 'B' });
-            break;
-
-          case 'w':
-            last.push(sets.words());
-            break;
-
-          case 'W':
-            last.push(sets.notWords());
-            break;
-
-          case 'd':
-            last.push(sets.ints());
-            break;
-
-          case 'D':
-            last.push(sets.notInts());
-            break;
-
-          case 's':
-            last.push(sets.whitespace());
-            break;
-
-          case 'S':
-            last.push(sets.notWhitespace());
-            break;
-
-          default:
-            // Check if c is integer.
-            // In which case it's a reference.
-            if (digit.test(c)) {
-              let digits = c;
-
-              while (i < str.length && digit.test(str[i])) {
-                digits += str[i++];
-              }
-
-              let value = parseInt(digits, 10);
-              const reference: Reference = { type: types.REFERENCE, value };
-
-              last.push(reference);
-              referenceQueue.push({ reference, stack: last, index: last.length - 1 });
-
-            // Escaped character.
-            } else {
-              last.push({ type: types.CHAR, value: c.charCodeAt(0) });
-            }
+        const escaped = readEscapedToken(str, i - 1, false);
+        last.push(escaped.result);
+        if (escaped.result.type === types.REFERENCE) {
+          referenceQueue.push({
+            reference: escaped.result,
+            stack: last,
+            index: last.length - 1,
+          });
         }
-
+        i = escaped.nextIndex;
         break;
+      }
 
 
       // Positionals.
@@ -204,10 +436,10 @@ export const tokenizer = (regexpStr: string): Root => {
         }
 
         // Get all the characters in class.
-        let classTokens = util.tokenizeClass(str.slice(i), regexpStr);
+        let classTokens = tokenizeClassAt(str, i, regexpStr);
 
-        // Increase index by length of class.
-        i += classTokens[1];
+        // Advance index past closing ']'.
+        i = classTokens[1];
         last.push({
           type: types.SET,
           set: classTokens[0],
@@ -235,11 +467,6 @@ export const tokenizer = (regexpStr: string): Root => {
 
         // If this is a special kind of group.
         if (str[i] === '?') {
-          // A `\` here is never group syntax. It also catches decoded special characters such as
-          // `\x28`, which become `\(` with the `\` mapped back to the escape's own `\`.
-          if (!isLiteral(i + 1) || str[i + 1] === '\\') {
-            modifierErr('Invalid group', i + 1);
-          }
           c = str[i + 1];
           i += 2;
 
@@ -253,43 +480,17 @@ export const tokenizer = (regexpStr: string): Root => {
             group.notFollowedBy = true;
             group.remember = false;
           } else if (c === '<') {
-            let name = '';
-
-            if (isNameChar(captureGroupFirstChar, i)) {
-              name += str[i];
-              i++;
-            } else {
-              throw new SyntaxError(
-                `Invalid regular expression: /${
-                  regexpStr
-                }/: Invalid capture group name, character '${sourceChar(i)}'` +
-                ` after '<' at column ${sourceColumn(i)}`,
-              );
-            }
-
-            while (i < str.length && isNameChar(captureGroupChars, i)) {
-              name += str[i];
-              i++;
-            }
-
-            // The spec requires a literal `>`, but JavaScript engines also accept a `\u` escape here.
-            if (str[i] !== '>' || !isLiteralOrUnicodeEscape(i)) {
-              throw new SyntaxError(
-                `Invalid regular expression: /${
-                  regexpStr
-                }/: Unclosed capture group name, expected '>', found` +
-                ` '${sourceChar(i)}' at column ${sourceColumn(i)}`,
-              );
-            }
-
-            group.name = name;
-            i++;
+            const parsedName = readGroupName(str, i, regexpStr);
+            group.name = parsedName.result;
+            i = parsedName.nextIndex;
           } else if (c === ':') {
             group.remember = false;
           } else if (isModifier(c) || c === '-') {
             i = tokenizeModifiers(group, i - 1);
+          } else if (c === '\\') {
+            throw columnError(regexpStr, 'Invalid group', i - 1);
           } else {
-            modifierErr(`Invalid group, character '${c}' after '?'`, i - 1);
+            throw columnError(regexpStr, `Invalid group, character '${c}' after '?'`, i - 1);
           }
         } else {
           groupCount += 1;
@@ -312,11 +513,7 @@ export const tokenizer = (regexpStr: string): Root => {
       // Pop group out of stack.
       case ')':
         if (groupStack.length === 0) {
-          throw new SyntaxError(
-            `Invalid regular expression: /${
-              regexpStr
-            }/: Unmatched ) at column ${i - 1}`,
-          );
+          throw columnError(regexpStr, 'Unmatched )', i - 1);
         }
         lastGroup = groupStack.pop();
 
@@ -352,21 +549,11 @@ export const tokenizer = (regexpStr: string): Root => {
       // This design is chosen because there could be more than
       // one repetition symbols in a regex i.e. `a?+{2,3}`.
       case '{': {
-        let rs = /^(\d+)(,(\d+)?)?\}/.exec(str.slice(i)), min, max;
-        if (rs !== null) {
-          if (last.length === 0) {
-            repeatErr(i);
-          }
-          min = parseInt(rs[1], 10);
-          max = rs[2] ? rs[3] ? parseInt(rs[3], 10) : Infinity : min;
-          i += rs[0].length;
-
-          last.push({
-            type: types.REPETITION,
-            min,
-            max,
-            value: last.pop(),
-          });
+        const repetition = readRepetition(str, i);
+        if (repetition !== null) {
+          const startCol = i;
+          i = repetition.nextIndex;
+          pushRepetition(repetition.result.min, repetition.result.max, startCol);
         } else {
           last.push({
             type: types.CHAR,
@@ -379,50 +566,27 @@ export const tokenizer = (regexpStr: string): Root => {
 
       case '?': {
         if (last.length === 0) {
-          repeatErr(i);
+          throw repeatError(i);
         }
         const lastToken = last[last.length - 1];
         if (lastToken && lastToken.type === types.REPETITION) {
           const repetition = lastToken as Repetition;
           if (repetition.lazy) {
-            repeatErr(i);
+            throw repeatError(i);
           }
           repetition.lazy = true;
           break;
         }
-        last.push({
-          type: types.REPETITION,
-          min: 0,
-          max: 1,
-          value: last.pop(),
-        });
+        pushRepetition(0, 1, i);
         break;
       }
 
       case '+':
-        if (last.length === 0) {
-          repeatErr(i);
-        }
-        last.push({
-          type: types.REPETITION,
-          min: 1,
-          max: Infinity,
-          value: last.pop(),
-        });
-
+        pushRepetition(1, Infinity, i);
         break;
 
       case '*':
-        if (last.length === 0) {
-          repeatErr(i);
-        }
-        last.push({
-          type: types.REPETITION,
-          min: 0,
-          max: Infinity,
-          value: last.pop(),
-        });
-
+        pushRepetition(0, Infinity, i);
         break;
 
 
@@ -437,11 +601,7 @@ export const tokenizer = (regexpStr: string): Root => {
 
   // Check if any groups have not been closed.
   if (groupStack.length !== 0) {
-    throw new SyntaxError(
-      `Invalid regular expression: /${
-        regexpStr
-      }/: Unterminated group`,
-    );
+    throw regexpError(regexpStr, 'Unterminated group');
   }
 
   updateReferences(referenceQueue, groupCount);

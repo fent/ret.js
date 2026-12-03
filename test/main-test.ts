@@ -1176,4 +1176,66 @@ describe('Regexp Tokenizer', () => {
       });
     });
   });
+
+  describe('Character escapes', () => {
+    it('Decodes hex, unicode, control, and whitespace escapes', () => {
+      const t = ret('\\x4a\\x4A\\u00a3\\cA\\cb\\0\\t\\n\\v\\f\\r');
+      assert.deepStrictEqual(t, {
+        type: types.ROOT,
+        stack: [
+          { type: types.CHAR, value: 0x4a },
+          { type: types.CHAR, value: 0x4a },
+          { type: types.CHAR, value: 0x00a3 },
+          { type: types.CHAR, value: 1 },
+          { type: types.CHAR, value: 2 },
+          { type: types.CHAR, value: 0 },
+          { type: types.CHAR, value: 9 },
+          { type: types.CHAR, value: 10 },
+          { type: types.CHAR, value: 11 },
+          { type: types.CHAR, value: 12 },
+          { type: types.CHAR, value: 13 },
+        ],
+      });
+    });
+
+    it('Falls back to literal characters for incomplete or invalid hex and control escapes', () => {
+      assert.deepStrictEqual(ret('\\xZZ'), {
+        type: types.ROOT,
+        stack: [char('x'), char('Z'), char('Z')],
+      });
+      assert.deepStrictEqual(ret('\\u12'), {
+        type: types.ROOT,
+        stack: [char('u'), char('1'), char('2')],
+      });
+      assert.deepStrictEqual(ret('\\u004G'), {
+        type: types.ROOT,
+        stack: [char('u'), char('0'), char('0'), char('4'), char('G')],
+      });
+      assert.deepStrictEqual(ret('\\c!'), {
+        type: types.ROOT,
+        stack: [char('c'), char('!')],
+      });
+      assert.deepStrictEqual(ret('\\c'), {
+        type: types.ROOT,
+        stack: [char('c')],
+      });
+    });
+  });
+
+  describe('Non-repetition braces', () => {
+    it('Treats malformed repetition braces as literal characters', () => {
+      assert.deepStrictEqual(ret('a{2x}'), {
+        type: types.ROOT,
+        stack: [char('a'), char('{'), char('2'), char('x'), char('}')],
+      });
+      assert.deepStrictEqual(ret('a{2,x}'), {
+        type: types.ROOT,
+        stack: [char('a'), char('{'), char('2'), char(','), char('x'), char('}')],
+      });
+      assert.deepStrictEqual(ret('a{2,3x}'), {
+        type: types.ROOT,
+        stack: [char('a'), char('{'), char('2'), char(','), char('3'), char('x'), char('}')],
+      });
+    });
+  });
 });

@@ -22,12 +22,14 @@
     "test": "nyc --extension .ts --reporter=lcov --reporter=text-summary npm run test:unit && npm run test:package",
     "test:unit": "mocha --require ts-node/register --ignore test/export-test.ts test/*-test.ts",
     "build": "tsc -p tsconfig.build.json",
+    "bench": "node benchmark/bench.mjs",
     "prepare": "tsc -p tsconfig.build.json",
     "lint": "eslint ./lib ./test",
     "lint:fix": "eslint --fix ./lib ./test",
     "test:package": "mocha --require ts-node/register test/export-test.ts"
   },
   "devDependencies": {
+    "@codspeed/tinybench-plugin": "^6.1.1",
     "@types/mocha": "^10.0.10",
     "@types/node": "^22.9.0",
     "@typescript-eslint/eslint-plugin": "^8.72.0",
@@ -35,6 +37,7 @@
     "eslint": "^8.57.1",
     "mocha": "^12.0.3",
     "nyc": "^18.0.0",
+    "tinybench": "^6.2.5",
     "ts-node": "^10.9.2",
     "typescript": "^5.9.3"
   },

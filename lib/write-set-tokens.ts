@@ -4,8 +4,8 @@ import { SetLookup } from './types/set-lookup';
 
 /**
  * Takes character code and returns character to be displayed in a set
- * @param {number} charCode Character code of set element
- * @returns {string} The string for the sets character
+ * @param charCode Character code of set element
+ * @returns The string for the sets character
  */
 export function setChar(charCode: number): string {
   return charCode === 94 ? '\\^' :
@@ -17,9 +17,9 @@ export function setChar(charCode: number): string {
 
 /**
  * Test if a character set matches a 'set-lookup'
- * @param {SetTokens} set The set to be tested
- * @param {SetLookup} param The predefined 'set-lookup' & the number of elements in the lookup
- * @returns {boolean} True if the character set corresponds to the 'set-lookup'
+ * @param set The set to be tested
+ * @param param The predefined 'set-lookup' & the number of elements in the lookup
+ * @returns True if the character set corresponds to the 'set-lookup'
  */
 function isSameSet(set: SetTokens, { lookup, len }: SetLookup): boolean {
   // If the set and the lookup are not of the same length
@@ -44,9 +44,9 @@ function isSameSet(set: SetTokens, { lookup, len }: SetLookup): boolean {
 
 /**
  * Writes the tokens for a set
- * @param {Set} set The set to display
- * @param {boolean} isNested Whether the token is nested inside another set token
- * @returns {string} The tokens for the set
+ * @param set The set to display
+ * @param isNested Whether the token is nested inside another set token
+ * @returns The tokens for the set
  */
 export function writeSetTokens(set: Set, isNested = false): string {
   if (isSameSet(set.set, sets.INTS)) {
@@ -73,8 +73,8 @@ export function writeSetTokens(set: Set, isNested = false): string {
 
 /**
  * Writes a token within a set
- * @param {Range | Char | Set} set The set token to display
- * @returns {string} The token as a string
+ * @param set The set token to display
+ * @returns The token as a string
  */
 function writeSetToken(set: Range | Char | Set): string {
   if (set.type === types.CHAR) {

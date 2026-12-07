@@ -7,9 +7,7 @@ const CTRL = '@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^ ?';
  * Finds character representations in str and convert all to
  * their respective characters.
  *
- * @param {string} str
- * @param {number[]} sourceMap Optional mapping from decoded character positions to source positions
- * @returns {string}
+ * @param sourceMap Optional mapping from decoded character positions to source positions
  */
 export const strToChars = (str: string, sourceMap?: number[]): string => {
   const charsRegex =
@@ -60,10 +58,6 @@ export const strToChars = (str: string, sourceMap?: number[]): string => {
 /**
  * Turns class into tokens
  * reads str until it encounters a ] not preceeded by a \
- *
- * @param {string} str
- * @param {string} regexpStr
- * @returns {Array.<Array.<Object>, number>}
  */
 export const tokenizeClass = (str: string, regexpStr = ''): [SetTokens, number] => {
   let tokens: SetTokens = [], rs: string[] | null, c: string;

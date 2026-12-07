@@ -320,9 +320,7 @@ const readGroupName = (str: string, index: number, regexpStr: string): ReadResul
 
 /**
  * Tokenizes a regular expression (that is currently a string)
- * @param {string} regexpStr String of regular expression to be tokenized
- *
- * @returns {Root}
+ * @param regexpStr String of regular expression to be tokenized
  */
 export const tokenizer = (regexpStr: string): Root => {
   let i = 0, c: string;
@@ -614,9 +612,6 @@ export const tokenizer = (regexpStr: string): Root => {
  * if there are not enough capturing groups to reference
  * See: https://github.com/fent/ret.js/pull/39#issuecomment-1006475703
  * See: https://github.com/fent/ret.js/issues/38
- * @param {(Reference | Char)[]} referenceQueue
- * @param {number} groupCount
- * @returns {void}
  */
 function updateReferences(referenceQueue: ReferenceQueue, groupCount: number) {
   // Note: We go through the queue in reverse order so

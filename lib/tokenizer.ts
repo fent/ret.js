@@ -36,7 +36,7 @@ const modifierProperties = {
 } as const;
 
 const isModifier = (flag: string): flag is keyof typeof modifierProperties =>
-  Object.prototype.hasOwnProperty.call(modifierProperties, flag);
+  Object.hasOwn(modifierProperties, flag);
 
 // Maps `\cX` control escapes to their ASCII control code by index (`@` = 0, `A` = 1, ...).
 const CTRL = '@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^ ?';

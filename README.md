@@ -80,7 +80,15 @@ Only used in the root of the regexp. This is needed due to the posibility of the
 
 ### GROUP
 
-Groups contain tokens that are inside of a parenthesis. If the group begins with `?` followed by another character, it's a special type of group. A ':' tells the group not to be remembered when `exec` is used. '=' means the previous token matches only if followed by this group, and '!' means the previous token matches only if NOT followed.
+Groups contain tokens that are inside of a parenthesis. If the group begins with `?` followed by another character, it's a special type of group:
+
+* `:` — non-capturing group (`remember: false`).
+* `=` — positive lookahead; matches only if followed by this group (`followedBy: true`).
+* `!` — negative lookahead; matches only if NOT followed by this group (`notFollowedBy: true`).
+* `<=` — positive lookbehind; matches only if preceded by this group (`followedBy: true`, `lookBehind: true`).
+* `<!` — negative lookbehind; matches only if NOT preceded by this group (`notFollowedBy: true`, `lookBehind: true`).
+
+Check `lookBehind` before treating `followedBy` or `notFollowedBy` as a lookahead.
 
 Like root, it can contain an `options` key instead of `stack` if there is a pipe.
 
@@ -197,7 +205,7 @@ Represents a single character token. `value` is the character code. This might s
 
 ret.js will throw errors if given a string with an invalid regular expression. All possible errors are
 
-* Invalid group. When a group with an immediate `?` character is followed by an invalid character. It can only be followed by `!`, `=`, or `:`. Example: `/(?_abc)/`
+* Invalid group. When a group with an immediate `?` character is followed by an invalid character. It can only be followed by `!`, `=`, `:`, `<=`, or `<!`. Example: `/(?_abc)/`
 * Nothing to repeat. Thrown when a repetitional token is used as the first token in the current clause (at the beginning of a regexp or group, or right after a pipe), or immediately following an already lazy repetitional. Example: `/foo|?bar/`, `/{1,3}foo|bar/`, `/foo(+bar)/`, `/foo+??/`
 * Unmatched ). A group was not opened, but was closed. Example: `/hello)2u/`
 * Unterminated group. A group was not closed. Example: `/(1(23)4/`
@@ -210,7 +218,6 @@ Regular expressions follow the [JavaScript syntax](https://developer.mozilla.org
 The following latest JavaScript additions are not supported yet:
 * `\p` and `\P`: [Unicode property escapes](https://github.com/tc39/proposal-regexp-unicode-property-escapes)
 * `(?<group>)` and `\k<group>`: [Named groups](https://github.com/tc39/proposal-regexp-named-groups)
-* `(?<=)` and `(?<!)`: [Negative lookbehind assertions](https://github.com/tc39/proposal-regexp-lookbehind)
 
 # Examples
 
@@ -448,6 +455,21 @@ The following latest JavaScript additions are not supported yet:
     "stack": { "type": ret.types.CHAR, "value": 97 },
     "remember": false,
     "notFollowedBy": true
+  }]
+}
+```
+
+`/(?<=a)/`
+
+```js
+{
+  "type": ret.types.ROOT,
+  "stack": [{ 
+    "type": ret.types.GROUP, 
+    "stack": [{ "type": ret.types.CHAR, "value": 97 }],
+    "remember": false,
+    "followedBy": true,
+    "lookBehind": true
   }]
 }
 ```

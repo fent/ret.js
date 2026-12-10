@@ -76,6 +76,12 @@ describe('Regexp Tokenizer Errors', () => {
     it('Groups2', () => {
       testThrow('(?=', 'Unterminated group');
     });
+    it('Lookbehind groups', () => {
+      testThrow('(?<=', 'Unterminated group');
+      testThrow('(?<!', 'Unterminated group');
+      testThrow('(?<=a', 'Unterminated group');
+      testThrow('(?<=a))', 'Unmatched ) at column 6');
+    });
   });
 
   it('Escaped group syntax', () => {
@@ -96,5 +102,10 @@ describe('Regexp Tokenizer Errors', () => {
     testThrow('(?<n\\x3Ea)', "Unclosed capture group name, expected '>', found '\\' at column 5");
     testThrow('(?<n\\x3E>a)', "Unclosed capture group name, expected '>', found '\\' at column 5");
     testThrow('\\x61(?<1a>b)', "Invalid capture group name, character '1' after '<' at column 8");
+  });
+
+  it('Escaped lookbehind syntax', () => {
+    testThrow('(?<\\x3Da)', "Invalid capture group name, character '\\' after '<' at column 4");
+    testThrow('(?<\\x21a)', "Invalid capture group name, character '\\' after '<' at column 4");
   });
 });

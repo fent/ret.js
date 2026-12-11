@@ -18,25 +18,25 @@ let tokens = ret(/foo|bar/.source);
 `tokens` will contain the following object
 
 ```js
-{
-  "type": ret.types.ROOT
+({
+  "type": ret.types.ROOT,
   "options": [
-    [ { "type": ret.types.CHAR, "value", 102 },
-      { "type": ret.types.CHAR, "value", 111 },
-      { "type": ret.types.CHAR, "value", 111 } ],
-    [ { "type": ret.types.CHAR, "value",  98 },
-      { "type": ret.types.CHAR, "value",  97 },
-      { "type": ret.types.CHAR, "value", 114 } ]
+    [ { "type": ret.types.CHAR, "value": 102 },
+      { "type": ret.types.CHAR, "value": 111 },
+      { "type": ret.types.CHAR, "value": 111 } ],
+    [ { "type": ret.types.CHAR, "value":  98 },
+      { "type": ret.types.CHAR, "value":  97 },
+      { "type": ret.types.CHAR, "value": 114 } ]
   ]
-}
+})
 ```
 
 # Reconstructing Regular Expressions from Tokens
 
-The `reconstruct` function accepts an *any* token and returns, as a string, the *component* of the regular expression that is associated with that token.
+The `reconstruct` function accepts a token and returns its corresponding regular expression fragment as a string.
 
 ```ts
-import { reconstruct, types } from 'ret'
+import ret, { reconstruct, types } from 'ret'
 const tokens = ret(/foo|bar/.source)
 const setToken = {
     "type": types.SET,
@@ -49,7 +49,7 @@ const setToken = {
   }
 reconstruct(tokens)                               // 'foo|bar'
 reconstruct({ "type": types.CHAR, "value": 102 }) // 'f'
-reconstruct(setToken)                             // '^abc'
+reconstruct(setToken)                             // '[^abc]'
 ```
 
 # Token Types

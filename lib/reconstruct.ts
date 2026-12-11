@@ -13,6 +13,7 @@ const createAlternate = (token: Root | Group): string => {
   }
 };
 
+/** Reconstructs a regular expression string from a token. */
 export const reconstruct = (token: Tokens | Range): string => {
   switch (token.type) {
     case types.ROOT:

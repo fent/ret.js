@@ -5,14 +5,19 @@ type Base<T, K> = { type: T } & K
 type ValueType<T, K> = Base<T, { value: K }>
 
 export type Root = Base<types.ROOT, {
+  /** Sequence of tokens when the root has no top-level alternation (`|`). */
   stack?: Token[];
+  /** Alternation branches (`a|b`); used instead of `stack` when `|` is present. */
   options?: Token[][];
   flags?: string[];
 }>
 
 export type Group = Base<types.GROUP, {
+  /** Sequence of tokens when the group has no top-level alternation (`|`). */
   stack?: Token[];
+  /** Alternation branches (`(a|b)`); used instead of `stack` when `|` is present. */
   options?: Token[][];
+  /** Whether the group captures its match (`false` for `(?:...)` and lookarounds). */
   remember: boolean;
   /** `(?=...)`, or `(?<=...)` with `lookBehind`. Zero-width; `remember` is false. */
   followedBy?: boolean;
@@ -20,7 +25,9 @@ export type Group = Base<types.GROUP, {
   notFollowedBy?: boolean;
   /** With `followedBy` or `notFollowedBy`: the assertion looks behind the current position. */
   lookBehind?: boolean;
+  /** Capture group name for `(?<name>...)`. */
   name?: string;
+  /** Inline flag modifiers for `(?ims-ims:...)`; `true` enabled, `false` disabled, `null` unchanged. */
   modifier?: {
     ignoreCase: boolean | null;
     multiline: boolean | null;
@@ -29,24 +36,35 @@ export type Group = Base<types.GROUP, {
 }>
 
 export type Set = Base<types.SET, {
+  /** Character class elements (chars, ranges, or nested predefined sets). */
   set: SetTokens;
+  /** Whether the character class is negated (`[^...]`, `\D`, `\W`, `\S`, `.`). */
   not: boolean;
 }>
 
 export type Range = Base<types.RANGE, {
+  /** Inclusive start character code (`a` in `[a-z]`). */
   from: number;
+  /** Inclusive end character code (`z` in `[a-z]`). */
   to: number;
 }>
 
 export type Repetition = Base<types.REPETITION, {
+  /** Minimum repetition count. */
   min: number;
+  /** Maximum repetition count (`Infinity` for `*`, `+`, `{n,}`). */
   max: number;
+  /** Repeated token. */
   value: Token;
+  /** Whether the repetition is lazy, matching as few times as possible (`*?`, `+?`, `??`, `{m,n}?`). */
   lazy?: boolean;
 }>
 
+/** Position match such as start/end of line or word boundary (`^`, `$`, `\b`, `\B`). */
 export type Position = ValueType<types.POSITION, '$' | '^' | 'b' | 'B'>
+/** 1-based capturing group back-reference (`\1`, `\2`, ...). */
 export type Reference = ValueType<types.REFERENCE, number>
+/** Single literal character represented by its character code. */
 export type Char = ValueType<types.CHAR, number>
 
 export type Token = Group | Position | Set | Repetition | Reference | Char;

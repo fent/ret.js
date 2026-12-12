@@ -18,7 +18,7 @@ let tokens = ret(/foo|bar/.source);
 `tokens` will contain the following object
 
 ```js
-({
+const expectedTokens = {
   "type": ret.types.ROOT,
   "options": [
     [ { "type": ret.types.CHAR, "value": 102 },
@@ -28,7 +28,7 @@ let tokens = ret(/foo|bar/.source);
       { "type": ret.types.CHAR, "value":  97 },
       { "type": ret.types.CHAR, "value": 114 } ]
   ]
-})
+};
 ```
 
 # Reconstructing Regular Expressions from Tokens
@@ -36,9 +36,9 @@ let tokens = ret(/foo|bar/.source);
 The `reconstruct` function accepts a token and returns its corresponding regular expression fragment as a string.
 
 ```ts
-import ret, { reconstruct, types } from 'ret'
+import ret, { reconstruct, types, type Set } from 'ret'
 const tokens = ret(/foo|bar/.source)
-const setToken = {
+const setToken: Set = {
     "type": types.SET,
     "set": [
       { "type": types.CHAR, "value": 97 },

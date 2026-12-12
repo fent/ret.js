@@ -18,7 +18,7 @@ let tokens = ret(/foo|bar/.source);
 `tokens` will contain the following object
 
 ```js
-const expectedTokens = {
+{
   "type": ret.types.ROOT,
   "options": [
     [ { "type": ret.types.CHAR, "value": 102 },
@@ -28,7 +28,7 @@ const expectedTokens = {
       { "type": ret.types.CHAR, "value":  97 },
       { "type": ret.types.CHAR, "value": 114 } ]
   ]
-};
+}
 ```
 
 # Reconstructing Regular Expressions from Tokens

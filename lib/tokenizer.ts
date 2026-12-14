@@ -12,7 +12,7 @@ import {
 } from './types';
 import * as sets from './sets';
 
-type ReferenceQueue = { reference: (Reference | Char), stack: Token[], index: number }[];
+type ReferenceQueue = { reference: (Reference | Char), stack: Token[], index: number, digits: string }[];
 type ReadResult<T> = { result: T, nextIndex: number };
 type MaybeReadResult<T> = ReadResult<T> | null;
 type EscapedToken = Char | Position | Reference | SetToken;
@@ -43,6 +43,9 @@ const CTRL = '@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^ ?';
 
 // ASCII '0' (48) through '9' (57).
 const isDigitCode = (charCode: number): boolean => charCode >= 48 && charCode <= 57;
+
+// ASCII '0' (48) through '7' (55).
+const isOctalCode = (charCode: number): boolean => charCode >= 48 && charCode <= 55;
 
 // Converts an ASCII hex digit char code to its numeric value (0-15), or -1 if invalid.
 const hexValue = (charCode: number): number => {
@@ -94,7 +97,30 @@ const readHex = (str: string, index: number, length: number): MaybeReadResult<nu
   return { result: value, nextIndex: index + length };
 };
 
+// Reads a legacy octal escape like JavaScript does: up to three octal digits,
+// as long as the value stays at most `\377` (255). `\400` is `\40` and then `0`.
+// https://tc39.es/ecma262/#prod-annexB-LegacyOctalEscapeSequence
+const readOctal = (str: string, index: number): ReadResult<number> => {
+  let value = 0;
+  let nextIndex = index;
+  while (nextIndex < index + 3 && isOctalCode(str.charCodeAt(nextIndex))) {
+    const nextValue = (value * 8) + (str.charCodeAt(nextIndex) - 48);
+    if (nextValue > 255) {
+      break;
+    }
+    value = nextValue;
+    nextIndex++;
+  }
+
+  return { result: value, nextIndex };
+};
+
 const readEscapedChar = (str: string, slashIndex: number): MaybeReadResult<number> => {
+  // Octal escapes like `\0`, `\033`, or `\12` inside a class.
+  if (isOctalCode(str.charCodeAt(slashIndex + 1))) {
+    return readOctal(str, slashIndex + 1);
+  }
+
   switch (str[slashIndex + 1]) {
     case 'u':
       return readHex(str, slashIndex + 2, 4);
@@ -108,10 +134,7 @@ const readEscapedChar = (str: string, slashIndex: number): MaybeReadResult<numbe
       return value === -1 ? null : { result: value, nextIndex: slashIndex + 3 };
     }
 
-    // NUL, TAB, LF, VT, FF, CR ASCII codes.
-    case '0':
-      return { result: 0, nextIndex: slashIndex + 2 };
-
+    // TAB, LF, VT, FF, CR ASCII codes.
     case 't':
       return { result: 9, nextIndex: slashIndex + 2 };
 
@@ -405,6 +428,7 @@ export const tokenizer = (regexpStr: string): Root => {
             reference: escaped.result,
             stack: last,
             index: last.length - 1,
+            digits: str.slice(i, escaped.nextIndex),
           });
         }
         i = escaped.nextIndex;
@@ -625,43 +649,25 @@ function updateReferences(referenceQueue: ReferenceQueue, groupCount: number) {
   // multiple tokens to one stack
   for (const elem of referenceQueue.reverse()) {
     if (groupCount < elem.reference.value) {
-      // If there is nothing to reference then turn this into a char token
-      elem.reference.type = types.CHAR;
-
-      const valueString = elem.reference.value.toString();
-      elem.reference.value = parseInt(valueString, 8);
-      // If the number is not octal then we need to create multiple tokens
+      // If there is nothing to reference then turn this into char tokens:
+      // an octal escape of up to three digits, or a lone `8` or `9`,
+      // followed by the rest of the digits as plain chars.
       // https://github.com/fent/ret.js/pull/39#issuecomment-1008229226
-      if (!/^[0-7]+$/.test(valueString)) {
-        let i = 0;
-
-        while (valueString[i] !== '8' && valueString[i] !== '9') {
-          i += 1;
-        }
-
-        if (i === 0) {
-          // Handling case when escaped number starts with 8 or 9
-          elem.reference.value = valueString.charCodeAt(0);
-          i += 1;
-        } else {
-          // If the escaped number does not start with 8 or 9, then all
-          // 0-7 digits before the first 8/9 form the first character code
-          // see: https://github.com/fent/ret.js/pull/39#discussion_r780747085
-          elem.reference.value = parseInt(valueString.slice(0, i), 8);
-        }
-
-        if (valueString.length > i) {
-          const tail = elem.stack.splice(elem.index + 1);
-
-          for (const char of valueString.slice(i)) {
-            elem.stack.push({
-              type: types.CHAR,
-              value: char.charCodeAt(0),
-            });
-          }
-          elem.stack.push(...tail);
-        }
+      const { digits } = elem;
+      const first = isOctalCode(digits.charCodeAt(0)) ?
+        readOctal(digits, 0) :
+        { result: digits.charCodeAt(0), nextIndex: 1 };
+      const values = [first.result];
+      for (const char of digits.slice(first.nextIndex)) {
+        values.push(char.charCodeAt(0));
       }
+
+      // The reference token becomes the last char, so a quantifier
+      // after the escape only repeats that char, as in `\18?`.
+      elem.reference.type = types.CHAR;
+      elem.reference.value = values[values.length - 1];
+      const leading = values.slice(0, -1).map((value): Char => ({ type: types.CHAR, value }));
+      elem.stack.splice(elem.index, 0, ...leading);
     }
   }
 }

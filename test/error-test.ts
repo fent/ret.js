@@ -108,4 +108,9 @@ describe('Regexp Tokenizer Errors', () => {
     testThrow('(?<\\x3Da)', "Invalid capture group name, character '\\' after '<' at column 4");
     testThrow('(?<\\x21a)', "Invalid capture group name, character '\\' after '<' at column 4");
   });
+
+  it('Reports original source columns on encoded patterns', () => {
+    testThrow('\\u0068\\u0065\\u006c\\u006c\\u006f)', 'Unmatched ) at column 30');
+    testThrow('\\u0061|?b', 'Nothing to repeat at column 7');
+  });
 });

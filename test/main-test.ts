@@ -1049,6 +1049,80 @@ describe('Regexp Tokenizer', () => {
         });
       });
     });
+    describe('\\033', () => {
+      it('Tokenizes correctly', () => {
+        const t = ret('\\033');
+        assert.deepStrictEqual(t, {
+          type: types.ROOT,
+          stack: [{ type: types.CHAR, value: 27 }],
+        });
+      });
+    });
+    describe('\\0123', () => {
+      it('Tokenizes correctly', () => {
+        const t = ret('\\0123');
+        assert.deepStrictEqual(t, {
+          type: types.ROOT,
+          stack: [{ type: types.CHAR, value: 10 }, char('3')],
+        });
+      });
+    });
+    describe('\\400', () => {
+      it('Tokenizes correctly', () => {
+        const t = ret('\\400');
+        assert.deepStrictEqual(t, {
+          type: types.ROOT,
+          stack: [char(' '), char('0')],
+        });
+      });
+    });
+    describe('\\1234', () => {
+      it('Tokenizes correctly', () => {
+        const t = ret('\\1234');
+        assert.deepStrictEqual(t, {
+          type: types.ROOT,
+          stack: [char('S'), char('4')],
+        });
+      });
+    });
+    describe('\\18?', () => {
+      it('Repeats only the last digit', () => {
+        const t = ret('\\18?');
+        assert.deepStrictEqual(t, {
+          type: types.ROOT,
+          stack: [
+            { type: types.CHAR, value: 1 },
+            { type: types.REPETITION, min: 0, max: 1, value: char('8') },
+          ],
+        });
+      });
+    });
+    describe('\\ followed by many digits', () => {
+      it('Tokenizes correctly', () => {
+        const t = ret(`\\${'1'.repeat(22)}`);
+        assert.deepStrictEqual(t, {
+          type: types.ROOT,
+          stack: charStr(`I${'1'.repeat(19)}`),
+        });
+      });
+    });
+    describe('[\\1\\12\\0-\\37]', () => {
+      it('Tokenizes correctly', () => {
+        const t = ret('[\\1\\12\\0-\\37]');
+        assert.deepStrictEqual(t, {
+          type: types.ROOT,
+          stack: [{
+            type: types.SET,
+            set: [
+              { type: types.CHAR, value: 1 },
+              { type: types.CHAR, value: 10 },
+              { type: types.RANGE, from: 0, to: 31 },
+            ],
+            not: false,
+          }],
+        });
+      });
+    });
   });
 
   describe('Range (in set) test cases', () => {

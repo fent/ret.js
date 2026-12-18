@@ -113,4 +113,11 @@ describe('Regexp Tokenizer Errors', () => {
     testThrow('\\u0068\\u0065\\u006c\\u006c\\u006f)', 'Unmatched ) at column 30');
     testThrow('\\u0061|?b', 'Nothing to repeat at column 7');
   });
+
+  it('Invalid named back-references', () => {
+    testThrow('(?<foo>a)\\k<bar>', 'Invalid named capture referenced');
+    testThrow('(?<foo>a)\\k', 'Invalid named reference at column 10');
+    testThrow('(?<foo>a)\\k<>', "Invalid capture group name, character '>' after '<' at column 13");
+    testThrow('(?<foo>a)\\k<foo', "Unclosed capture group name, expected '>', found 'undefined' at column 16");
+  });
 });

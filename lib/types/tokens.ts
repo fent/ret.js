@@ -67,8 +67,13 @@ export type Repetition = Base<types.REPETITION, {
 
 /** Position match such as start/end of line or word boundary (`^`, `$`, `\b`, `\B`). */
 export type Position = ValueType<types.POSITION, '$' | '^' | 'b' | 'B'>
-/** 1-based capturing group back-reference (`\1`, `\2`, ...). */
-export type Reference = ValueType<types.REFERENCE, number>
+/** Capturing group back-reference (`\1`, `\2`, ... or named `\k<name>`). */
+export type Reference = Base<types.REFERENCE, {
+  /** 1-based capturing group index. */
+  value: number;
+  /** Capture group name when written as a named back-reference (`\k<name>`). */
+  name?: string;
+}>
 /** Single literal character represented by its character code. */
 export type Char = ValueType<types.CHAR, number>
 

@@ -12,7 +12,10 @@ import {
 } from './types';
 import * as sets from './sets';
 
-type ReferenceQueue = { reference: (Reference | Char), stack: Token[], index: number, digits: string }[];
+type ReferenceQueue = { reference: Reference, stack: Token[], index: number, digits: string }[];
+type NamedReferenceEntry =
+  | { reference: Reference, stack: Token[], index: number, raw: string }
+  | { error: SyntaxError };
 type ReadResult<T> = { result: T, nextIndex: number };
 type MaybeReadResult<T> = ReadResult<T> | null;
 type EscapedToken = Char | Position | Reference | SetToken;
@@ -348,6 +351,29 @@ const readGroupName = (str: string, index: number, regexpStr: string): ReadResul
   );
 };
 
+// Defer throwing or resolving `\k` until the end of the pattern: in JS non-`u`/`v`
+// mode, `\k` is only a named back-reference (or syntax error) if at least one named
+// capturing group exists anywhere in the pattern (including after `\k`); otherwise
+// `\k` is a literal `k`.
+const readNamedReference = (
+  str: string,
+  index: number,
+  regexpStr: string,
+): ReadResult<Reference> | { error: SyntaxError } => {
+  if (str[index + 1] !== '<') {
+    return { error: columnError(regexpStr, 'Invalid named reference', index) };
+  }
+  try {
+    const parsedName = readGroupName(str, index + 2, regexpStr);
+    return {
+      result: { type: types.REFERENCE, value: 0, name: parsedName.result },
+      nextIndex: parsedName.nextIndex,
+    };
+  } catch (err) {
+    return { error: err as SyntaxError };
+  }
+};
+
 /**
  * Tokenizes a regular expression (that is currently a string)
  * @param regexpStr String of regular expression to be tokenized
@@ -368,6 +394,8 @@ export const tokenizer = (regexpStr: string, flags?: string): Root => {
   let dotAllStack: boolean[] = [];
 
   let referenceQueue: ReferenceQueue = [];
+  let namedReferenceQueue: NamedReferenceEntry[] | null = null;
+  let namedGroups: Map<string, number> | null = null;
   let groupCount = 0;
 
   const repeatError = (col: number): SyntaxError =>
@@ -433,6 +461,23 @@ export const tokenizer = (regexpStr: string, flags?: string): Root => {
       case '\\': {
         if (i === str.length) {
           throw regexpError(regexpStr, '\\ at end of pattern');
+        }
+        if (str[i] === 'k') {
+          const parsed = readNamedReference(str, i, regexpStr);
+          namedReferenceQueue ??= [];
+          if ('error' in parsed) {
+            namedReferenceQueue.push(parsed);
+          } else {
+            last.push(parsed.result);
+            namedReferenceQueue.push({
+              reference: parsed.result,
+              stack: last,
+              index: last.length - 1,
+              raw: str.slice(i, parsed.nextIndex),
+            });
+            i = parsed.nextIndex;
+            break;
+          }
         }
         const escaped = readEscapedToken(str, i - 1, false);
         last.push(escaped.result);
@@ -538,6 +583,12 @@ export const tokenizer = (regexpStr: string, flags?: string): Root => {
         // Named groups are numbered together with the unnamed ones.
         if (group.remember) {
           groupCount += 1;
+          if (group.name) {
+            namedGroups ??= new Map();
+            if (!namedGroups.has(group.name)) {
+              namedGroups.set(group.name, groupCount);
+            }
+          }
         }
 
         // Insert subgroup into current group stack.
@@ -654,9 +705,57 @@ export const tokenizer = (regexpStr: string, flags?: string): Root => {
   }
 
   updateReferences(referenceQueue, groupCount);
+  if (namedReferenceQueue) {
+    updateNamedReferences(namedReferenceQueue, namedGroups, regexpStr);
+  }
 
   return start;
 };
+
+const replaceWithChars = (refToken: Reference, stack: Token[], index: number, values: number[]) => {
+  const chars = values.map((value): Char => ({ type: types.CHAR, value }));
+  const slot = stack[index];
+  // If no quantifier followed `refToken`, it still sits directly at `stack[index]`.
+  if (slot === refToken) {
+    stack.splice(index, 1, ...chars);
+    return;
+  }
+  // A trailing quantifier (e.g. `\18?`, `\k<bar>?`) popped `refToken` out of
+  // `stack[index]` and wrapped it in one or more REPETITION tokens; attach the
+  // last char to the innermost quantifier and splice the leading chars before it.
+  let rep = slot as Repetition;
+  while (rep.value !== refToken) {
+    rep = rep.value as Repetition;
+  }
+  rep.value = chars.pop();
+  stack.splice(index, 0, ...chars);
+};
+
+function updateNamedReferences(
+  namedReferenceQueue: NamedReferenceEntry[],
+  namedGroups: Map<string, number> | null,
+  regexpStr: string,
+) {
+  if (namedGroups) {
+    for (const elem of namedReferenceQueue) {
+      if ('error' in elem) {
+        throw elem.error;
+      }
+      const groupIndex = namedGroups.get(elem.reference.name);
+      if (!groupIndex) {
+        throw regexpError(regexpStr, 'Invalid named capture referenced');
+      }
+      elem.reference.value = groupIndex;
+    }
+    return;
+  }
+
+  // Without any named capturing groups in the pattern, `\k` is a literal `k` in non-`u`/`v` JS regexes.
+  for (const elem of namedReferenceQueue.reverse()) {
+    if ('error' in elem) continue;
+    replaceWithChars(elem.reference, elem.stack, elem.index, Array.from(elem.raw, ch => ch.charCodeAt(0)));
+  }
+}
 
 /**
  * This is a side effecting function that changes references to chars
@@ -682,13 +781,7 @@ function updateReferences(referenceQueue: ReferenceQueue, groupCount: number) {
       for (const char of digits.slice(first.nextIndex)) {
         values.push(char.charCodeAt(0));
       }
-
-      // The reference token becomes the last char, so a quantifier
-      // after the escape only repeats that char, as in `\18?`.
-      elem.reference.type = types.CHAR;
-      elem.reference.value = values[values.length - 1];
-      const leading = values.slice(0, -1).map((value): Char => ({ type: types.CHAR, value }));
-      elem.stack.splice(elem.index, 0, ...leading);
+      replaceWithChars(elem.reference, elem.stack, elem.index, values);
     }
   }
 }

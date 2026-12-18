@@ -744,6 +744,62 @@ describe('Regexp Tokenizer', () => {
     });
   });
 
+  describe('Named reference', () => {
+    it('References a named group by index and name', () => {
+      const t = ret('(x)(?<foo>a)\\k<foo>\\2\\k<\\u0066oo>?');
+      assert.deepStrictEqual(t, {
+        type: types.ROOT,
+        stack: [
+          { type: types.GROUP, remember: true, stack: [char('x')] },
+          { type: types.GROUP, remember: true, name: 'foo', stack: [char('a')] },
+          { type: types.REFERENCE, value: 2, name: 'foo' },
+          { type: types.REFERENCE, value: 2 },
+          {
+            type: types.REPETITION,
+            min: 0,
+            max: 1,
+            value: { type: types.REFERENCE, value: 2, name: 'foo' },
+          },
+        ],
+      });
+    });
+
+    it('Resolves forward named references and repeated group names', () => {
+      const t = ret('\\k<foo>(?:(?<foo>a)|(?<foo>b))');
+      assert.deepStrictEqual(t.stack[0], { type: types.REFERENCE, value: 1, name: 'foo' });
+    });
+
+    it('Treats \\k as literal k when no named groups exist or inside a character class', () => {
+      assert.deepStrictEqual(ret('\\k<bar>?+'), {
+        type: types.ROOT,
+        stack: [
+          char('k'),
+          char('<'),
+          char('b'),
+          char('a'),
+          char('r'),
+          {
+            type: types.REPETITION,
+            min: 1,
+            max: Infinity,
+            value: { type: types.REPETITION, min: 0, max: 1, value: char('>') },
+          },
+        ],
+      });
+      assert.deepStrictEqual(ret('\\k\\k<>'), {
+        type: types.ROOT,
+        stack: [char('k'), char('k'), char('<'), char('>')],
+      });
+      assert.deepStrictEqual(ret('(?<foo>a)[\\k]'), {
+        type: types.ROOT,
+        stack: [
+          { type: types.GROUP, remember: true, name: 'foo', stack: [char('a')] },
+          { type: types.SET, set: [char('k')], not: false },
+        ],
+      });
+    });
+  });
+
   describe('NOT Reference to a lookbehind', () => {
     it('Does not count the lookbehind as a group', () => {
       const t = ret('(?<=a)(b)\\2');

@@ -119,6 +119,7 @@ describe('Regexp Reconstruction', () => {
       describe('matched next clause', () => inverseTestFactory('hello(?= there)'));
       describe('with subgroup', () => inverseTestFactory('a(b(c|(?:d))fg) @_@'));
       describe('with name', () => inverseTestFactory('(?<year>\\d{4})-(?<month>\\d{2})-(?<day>\\d{2})'));
+      describe('with named back-reference', () => inverseTestFactory('(?<foo>a)\\k<foo>'));
     });
     describe('Custom repetition with', () => {
       describe('exact amount', () => inverseTestFactory('(?:pika){2}'));

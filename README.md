@@ -184,12 +184,13 @@ If a quantifier is lazy / non-greedy (such as `+?`, `*?`, `??`, or `{n,m}?`), `l
 
 ### REFERENCE
 
-References a group token. `value` is 1-9.
+References a capturing group by 1-based index (`\1`, `\2`, ...) or by name (`\k<name>`). Named back-references include both the resolved `value` index and the group `name`.
 
 ```js
 {
   "type": ret.types.REFERENCE,
   "value": 1,
+  "name": "foo",
 }
 ```
 
@@ -226,7 +227,6 @@ ret.js will throw errors if given a string with an invalid regular expression. A
 * `\p{...}` and `\P{...}`: [Unicode property escapes](https://github.com/tc39/proposal-regexp-unicode-property-escapes)
 * `\u{...}`: Unicode code-point escapes
 * `v`-mode character class set operations (e.g. `[[a-z]--[aeiou]]`)
-* `\k<group>`: [Named group back-references](https://github.com/tc39/proposal-regexp-named-groups) (treated as literal characters)
 
 # Examples
 

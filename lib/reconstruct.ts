@@ -31,7 +31,7 @@ export const reconstruct = (token: Tokens | Range): string => {
         return `\\${token.value}`;
       }
     case types.REFERENCE:
-      return `\\${token.value}`;
+      return token.name ? `\\k<${token.name}>` : `\\${token.value}`;
     case types.SET:
       return writeSetTokens(token);
     case types.GROUP: {

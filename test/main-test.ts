@@ -108,6 +108,28 @@ describe('Regexp Tokenizer', () => {
       assert.strictEqual(custom.stack[0].type === types.SET ? custom.stack[0].source : null, undefined);
       assert.strictEqual(custom.stack[1].type === types.SET ? custom.stack[1].source : null, undefined);
     });
+
+    it('Supports flags parameter and dotAll (s) behavior for .', () => {
+      assert.deepStrictEqual(ret('.', 's'), {
+        type: types.ROOT,
+        flags: 's',
+        stack: [sets.anyChar(true)],
+      });
+      assert.deepStrictEqual(ret('.', 'is'), {
+        type: types.ROOT,
+        flags: 'is',
+        stack: [sets.anyChar(true)],
+      });
+      assert.deepStrictEqual(ret('.', 'i'), {
+        type: types.ROOT,
+        flags: 'i',
+        stack: [sets.anyChar()],
+      });
+      assert.deepStrictEqual(ret('.', ''), {
+        type: types.ROOT,
+        stack: [sets.anyChar()],
+      });
+    });
   });
 
   describe('Custom sets', () => {

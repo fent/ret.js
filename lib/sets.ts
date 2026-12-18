@@ -44,4 +44,9 @@ export const ints: SetFunc = () => ({ type: types.SET, set: INTS(), not: false, 
 export const notInts: SetFunc = () => ({ type: types.SET, set: INTS(), not: true, source: '\\D' });
 export const whitespace: SetFunc = () => ({ type: types.SET, set: WHITESPACE(), not: false, source: '\\s' });
 export const notWhitespace: SetFunc = () => ({ type: types.SET, set: WHITESPACE(), not: true, source: '\\S' });
-export const anyChar: SetFunc = () => ({ type: types.SET, set: NOTANYCHAR(), not: true, source: '.' });
+export const anyChar = (dotAll = false): Set => ({
+  type: types.SET,
+  set: dotAll ? [] : NOTANYCHAR(),
+  not: true,
+  source: '.',
+});

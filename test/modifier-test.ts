@@ -62,6 +62,34 @@ describe('Group modifiers', () => {
     assert.deepStrictEqual(inner.modifier, { ignoreCase: false, multiline: null, dotAll: null });
   });
 
+  it('applies inline dotAll modifiers to dot tokens and restores on group close', () => {
+    const t1 = ret('.(?s:.(?-s:.).).');
+    assert.strictEqual(reconstruct(t1), '.(?s:.(?-s:.).).');
+    const outer = t1.stack[1] as Group;
+    const inner = outer.stack[1] as Group;
+    assert.deepStrictEqual(t1.stack[0], {
+      type: types.SET,
+      set: [
+        { type: types.CHAR, value: 10 },
+        { type: types.CHAR, value: 13 },
+        { type: types.CHAR, value: 8232 },
+        { type: types.CHAR, value: 8233 },
+      ],
+      not: true,
+      source: '.',
+    });
+    assert.deepStrictEqual(outer.stack[0], { type: types.SET, set: [], not: true, source: '.' });
+    assert.deepStrictEqual(inner.stack[0], t1.stack[0]);
+    assert.deepStrictEqual(outer.stack[2], { type: types.SET, set: [], not: true, source: '.' });
+    assert.deepStrictEqual(t1.stack[2], t1.stack[0]);
+
+    const t2 = ret('(?-s:.).', 's');
+    assert.strictEqual(t2.flags, 's');
+    assert.deepStrictEqual((t2.stack[0] as Group).stack[0], t1.stack[0]);
+    assert.deepStrictEqual(t2.stack[1], { type: types.SET, set: [], not: true, source: '.' });
+    assert.strictEqual(reconstruct(t2), '(?-s:.).');
+  });
+
   it('does not attach modifiers to ordinary groups or assertions', () => {
     for (const pattern of ['(a)', '(?:a)', '(?=i:a)', '(?!i:a)', '(?<name>i:a)']) {
       assert.strictEqual(groupOf(pattern).modifier, undefined);

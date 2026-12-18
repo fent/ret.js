@@ -9,7 +9,8 @@ export type Root = Base<types.ROOT, {
   stack?: Token[];
   /** Alternation branches (`a|b`); used instead of `stack` when `|` is present. */
   options?: Token[][];
-  flags?: string[];
+  /** Optional regex flags string passed to `ret(pattern, flags)` (e.g. `'is'`). */
+  flags?: string;
 }>
 
 export type Group = Base<types.GROUP, {

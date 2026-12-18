@@ -13,6 +13,8 @@ Tokenizes strings that represent a regular expressions.
 const ret = require('ret');
 
 let tokens = ret(/foo|bar/.source);
+// Or pass flags as an optional second argument:
+let dotAllTokens = ret(/a.b/s.source, /a.b/s.flags);
 ```
 
 `tokens` will contain the following object
@@ -58,7 +60,7 @@ reconstruct(setToken)                             // '[^abc]'
 
 ### ROOT
 
-Only used in the root of the regexp. This is needed due to the posibility of the root containing a pipe `|` character. In that case, the token will have an `options` key that will be an array of arrays of tokens. If not, it will contain a `stack` key that is an array of tokens.
+Only used in the root of the regexp. This is needed due to the posibility of the root containing a pipe `|` character. In that case, the token will have an `options` key that will be an array of arrays of tokens. If not, it will contain a `stack` key that is an array of tokens. When a non-empty `flags` string is passed as the second argument to `ret(pattern, flags)`, `flags` is included on the root token.
 
 ```js
 {
@@ -143,7 +145,7 @@ The properties correspond to the `i`, `m`, and `s` flags. A value of `true` enab
 
 ### SET
 
-Contains a key `set` specifying what tokens are allowed and a key `not` specifying if the set should be negated. A set can contain other sets, ranges, and characters. Predefined shorthand sets also include a `source` property (`'.'`, `'\\w'`, `'\\W'`, `'\\d'`, `'\\D'`, `'\\s'`, or `'\\S'`) indicating what token they originated from.
+Contains a key `set` specifying what tokens are allowed and a key `not` specifying if the set should be negated. A set can contain other sets, ranges, and characters. Predefined shorthand sets also include a `source` property (`'.'`, `'\\w'`, `'\\W'`, `'\\d'`, `'\\D'`, `'\\s'`, or `'\\S'`) indicating what token they originated from. For `.`, when `s` (`dotAll`) is active via `flags` or an inline `(?s:...)` modifier group, `set` is `[]` with `not: true` (matching any character including line terminators) instead of excluding `\n`, `\r`, `\u2028`, and `\u2029`.
 
 ```js
 {
@@ -218,7 +220,7 @@ ret.js will throw errors if given a string with an invalid regular expression. A
 
 ### Partial support
 * Named capturing groups `(?<name>...)`: ASCII identifier names only (non-ASCII Unicode names are rejected).
-* Modifiers: inline modifier groups `(?ims-ims:...)` are supported, but external regex flags (such as `u`, `v`, `g`) cannot be passed to `ret()`.
+* Flags: `u`/`v` Unicode mode parsing semantics are not implemented.
 
 ### Not supported yet
 * `\p{...}` and `\P{...}`: [Unicode property escapes](https://github.com/tc39/proposal-regexp-unicode-property-escapes)

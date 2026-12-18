@@ -351,15 +351,21 @@ const readGroupName = (str: string, index: number, regexpStr: string): ReadResul
 /**
  * Tokenizes a regular expression (that is currently a string)
  * @param regexpStr String of regular expression to be tokenized
+ * @param flags Optional regex flags string (e.g. `'is'`)
  */
-export const tokenizer = (regexpStr: string): Root => {
+export const tokenizer = (regexpStr: string, flags?: string): Root => {
   let i = 0, c: string;
   let start: Root = { type: types.ROOT, stack: [] };
+  if (flags) {
+    start.flags = flags;
+  }
 
   // Keep track of last clause/group and stack.
   let lastGroup: Group | Root = start;
   let last: Token[] = start.stack;
   let groupStack: (Group | Root)[] = [];
+  let dotAll = !!flags?.includes('s');
+  let dotAllStack: boolean[] = [];
 
   let referenceQueue: ReferenceQueue = [];
   let groupCount = 0;
@@ -479,9 +485,9 @@ export const tokenizer = (regexpStr: string): Root => {
       }
 
 
-      // Class of any character except \n.
+      // Class of any character (except line terminators unless dotAll is active).
       case '.':
-        last.push(sets.anyChar());
+        last.push(sets.anyChar(dotAll));
         break;
 
 
@@ -539,6 +545,10 @@ export const tokenizer = (regexpStr: string): Root => {
 
         // Remember the current group for when the group closes.
         groupStack.push(lastGroup);
+        dotAllStack.push(dotAll);
+        if (group.modifier && group.modifier.dotAll !== null) {
+          dotAll = group.modifier.dotAll;
+        }
 
         // Make this new group the current group.
         lastGroup = group;
@@ -554,6 +564,7 @@ export const tokenizer = (regexpStr: string): Root => {
           throw columnError(regexpStr, 'Unmatched )', i - 1);
         }
         lastGroup = groupStack.pop();
+        dotAll = dotAllStack.pop();
 
         // Check if this group has a PIPE.
         // To get back the correct last stack.

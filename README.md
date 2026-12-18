@@ -143,13 +143,14 @@ The properties correspond to the `i`, `m`, and `s` flags. A value of `true` enab
 
 ### SET
 
-Contains a key `set` specifying what tokens are allowed and a key `not` specifying if the set should be negated. A set can contain other sets, ranges, and characters.
+Contains a key `set` specifying what tokens are allowed and a key `not` specifying if the set should be negated. A set can contain other sets, ranges, and characters. Predefined shorthand sets also include a `source` property (`'.'`, `'\\w'`, `'\\W'`, `'\\d'`, `'\\D'`, `'\\s'`, or `'\\S'`) indicating what token they originated from.
 
 ```js
 {
   "type": ret.types.SET,
   "set": [token1, token2...],
   "not": false,
+  "source": "\\w",
 }
 ```
 

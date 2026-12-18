@@ -96,6 +96,18 @@ describe('Regexp Tokenizer', () => {
       assert.ok(Array.isArray(t.stack));
       assert.deepEqual(t.stack[6], sets.anyChar());
     });
+
+    it('Includes source shorthand on predefined sets only', () => {
+      assert.ok(Array.isArray(t.stack));
+      assert.deepStrictEqual(
+        t.stack.map(tok => tok.type === types.SET ? tok.source : undefined),
+        ['\\w', '\\W', '\\d', '\\D', '\\s', '\\S', '.'],
+      );
+      const custom = ret('[0-9][^\\n\\r\\u2028\\u2029]');
+      assert.ok(Array.isArray(custom.stack));
+      assert.strictEqual(custom.stack[0].type === types.SET ? custom.stack[0].source : null, undefined);
+      assert.strictEqual(custom.stack[1].type === types.SET ? custom.stack[1].source : null, undefined);
+    });
   });
 
   describe('Custom sets', () => {
@@ -1257,6 +1269,7 @@ describe('Regexp Tokenizer', () => {
                   {
                     type: types.SET,
                     not: false,
+                    source: '\\w',
                     set: [
                       { type: types.CHAR, value: 95 },
                       { type: types.RANGE, from: 97, to: 122 },

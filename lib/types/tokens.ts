@@ -35,11 +35,15 @@ export type Group = Base<types.GROUP, {
   };
 }>
 
+export type SetSource = '.' | '\\w' | '\\W' | '\\d' | '\\D' | '\\s' | '\\S';
+
 export type Set = Base<types.SET, {
   /** Character class elements (chars, ranges, or nested predefined sets). */
   set: SetTokens;
   /** Whether the character class is negated (`[^...]`, `\D`, `\W`, `\S`, `.`). */
   not: boolean;
+  /** Predefined shorthand this set originated from (`.`, `\w`, `\W`, `\d`, `\D`, `\s`, `\S`), if any. */
+  source?: SetSource;
 }>
 
 export type Range = Base<types.RANGE, {

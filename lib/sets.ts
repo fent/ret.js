@@ -38,10 +38,10 @@ const NOTANYCHAR: SetsFunc = () => [
 ];
 
 // Predefined class objects.
-export const words: SetFunc = () => ({ type: types.SET, set: WORDS(), not: false });
-export const notWords: SetFunc = () => ({ type: types.SET, set: WORDS(), not: true });
-export const ints: SetFunc = () => ({ type: types.SET, set: INTS(), not: false });
-export const notInts: SetFunc = () => ({ type: types.SET, set: INTS(), not: true });
-export const whitespace: SetFunc = () => ({ type: types.SET, set: WHITESPACE(), not: false });
-export const notWhitespace: SetFunc = () => ({ type: types.SET, set: WHITESPACE(), not: true });
-export const anyChar: SetFunc = () => ({ type: types.SET, set: NOTANYCHAR(), not: true });
+export const words: SetFunc = () => ({ type: types.SET, set: WORDS(), not: false, source: '\\w' });
+export const notWords: SetFunc = () => ({ type: types.SET, set: WORDS(), not: true, source: '\\W' });
+export const ints: SetFunc = () => ({ type: types.SET, set: INTS(), not: false, source: '\\d' });
+export const notInts: SetFunc = () => ({ type: types.SET, set: INTS(), not: true, source: '\\D' });
+export const whitespace: SetFunc = () => ({ type: types.SET, set: WHITESPACE(), not: false, source: '\\s' });
+export const notWhitespace: SetFunc = () => ({ type: types.SET, set: WHITESPACE(), not: true, source: '\\S' });
+export const anyChar: SetFunc = () => ({ type: types.SET, set: NOTANYCHAR(), not: true, source: '.' });

@@ -49,6 +49,9 @@ function isSameSet(set: SetTokens, { lookup, len }: SetLookup): boolean {
  * @returns The tokens for the set
  */
 export function writeSetTokens(set: Set, isNested = false): string {
+  if (set.source) {
+    return set.source;
+  }
   if (isSameSet(set.set, sets.INTS)) {
     return set.not ? '\\D' : '\\d';
   }

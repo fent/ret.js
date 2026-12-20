@@ -386,9 +386,9 @@ export const tokenizer = (regexpStr: string, flags?: string): Root => {
     start.flags = flags;
   }
 
-  // Keep track of last clause/group and stack.
-  let lastGroup: Group | Root = start;
-  let last: Token[] = start.stack;
+  // Keep track of current clause/group and stack.
+  let currentGroup: Group | Root = start;
+  let currentStack: Token[] = start.stack;
   let groupStack: (Group | Root)[] = [];
   let dotAll = !!flags?.includes('s');
   let dotAllStack: boolean[] = [];
@@ -402,15 +402,15 @@ export const tokenizer = (regexpStr: string, flags?: string): Root => {
     columnError(regexpStr, 'Nothing to repeat', col - 1);
 
   const pushRepetition = (min: number, max: number, col: number) => {
-    if (last.length === 0) {
+    if (currentStack.length === 0) {
       throw repeatError(col);
     }
 
-    last.push({
+    currentStack.push({
       type: types.REPETITION,
       min,
       max,
-      value: last.pop(),
+      value: currentStack.pop(),
     });
   };
 
@@ -468,11 +468,11 @@ export const tokenizer = (regexpStr: string, flags?: string): Root => {
           if ('error' in parsed) {
             namedReferenceQueue.push(parsed);
           } else {
-            last.push(parsed.result);
+            currentStack.push(parsed.result);
             namedReferenceQueue.push({
               reference: parsed.result,
-              stack: last,
-              index: last.length - 1,
+              stack: currentStack,
+              index: currentStack.length - 1,
               raw: str.slice(i, parsed.nextIndex),
             });
             i = parsed.nextIndex;
@@ -480,12 +480,12 @@ export const tokenizer = (regexpStr: string, flags?: string): Root => {
           }
         }
         const escaped = readEscapedToken(str, i - 1, false);
-        last.push(escaped.result);
+        currentStack.push(escaped.result);
         if (escaped.result.type === types.REFERENCE) {
           referenceQueue.push({
             reference: escaped.result,
-            stack: last,
-            index: last.length - 1,
+            stack: currentStack,
+            index: currentStack.length - 1,
             digits: str.slice(i, escaped.nextIndex),
           });
         }
@@ -496,11 +496,11 @@ export const tokenizer = (regexpStr: string, flags?: string): Root => {
 
       // Positionals.
       case '^':
-        last.push({ type: types.POSITION, value: '^' });
+        currentStack.push({ type: types.POSITION, value: '^' });
         break;
 
       case '$':
-        last.push({ type: types.POSITION, value: '$' });
+        currentStack.push({ type: types.POSITION, value: '$' });
         break;
 
 
@@ -520,7 +520,7 @@ export const tokenizer = (regexpStr: string, flags?: string): Root => {
 
         // Advance index past closing ']'.
         i = classTokens[1];
-        last.push({
+        currentStack.push({
           type: types.SET,
           set: classTokens[0],
           not,
@@ -532,7 +532,7 @@ export const tokenizer = (regexpStr: string, flags?: string): Root => {
 
       // Class of any character (except line terminators unless dotAll is active).
       case '.':
-        last.push(sets.anyChar(dotAll));
+        currentStack.push(sets.anyChar(dotAll));
         break;
 
 
@@ -592,18 +592,18 @@ export const tokenizer = (regexpStr: string, flags?: string): Root => {
         }
 
         // Insert subgroup into current group stack.
-        last.push(group);
+        currentStack.push(group);
 
         // Remember the current group for when the group closes.
-        groupStack.push(lastGroup);
+        groupStack.push(currentGroup);
         dotAllStack.push(dotAll);
         if (group.modifier && group.modifier.dotAll !== null) {
           dotAll = group.modifier.dotAll;
         }
 
         // Make this new group the current group.
-        lastGroup = group;
-        last = group.stack;
+        currentGroup = group;
+        currentStack = group.stack;
 
         break;
       }
@@ -614,14 +614,14 @@ export const tokenizer = (regexpStr: string, flags?: string): Root => {
         if (groupStack.length === 0) {
           throw columnError(regexpStr, 'Unmatched )', i - 1);
         }
-        lastGroup = groupStack.pop();
+        currentGroup = groupStack.pop();
         dotAll = dotAllStack.pop();
 
         // Check if this group has a PIPE.
-        // To get back the correct last stack.
-        last = lastGroup.options ?
-          lastGroup.options[lastGroup.options.length - 1] :
-          lastGroup.stack;
+        // To get back the correct active stack.
+        currentStack = currentGroup.options ?
+          currentGroup.options[currentGroup.options.length - 1] :
+          currentGroup.stack;
 
         break;
 
@@ -630,21 +630,21 @@ export const tokenizer = (regexpStr: string, flags?: string): Root => {
       case '|': {
         // Create array where options are if this is the first PIPE
         // in this clause.
-        if (!lastGroup.options) {
-          lastGroup.options = [lastGroup.stack];
-          delete lastGroup.stack;
+        if (!currentGroup.options) {
+          currentGroup.options = [currentGroup.stack];
+          delete currentGroup.stack;
         }
         // Create a new stack and add to options for rest of clause.
         let stack: Token[] = [];
-        lastGroup.options.push(stack);
-        last = stack;
+        currentGroup.options.push(stack);
+        currentStack = stack;
 
         break;
       }
 
 
       // Repetition.
-      // For every repetition, remove last element from last stack
+      // For every repetition, remove last element from current stack
       // then insert back a RANGE object.
       // This design is chosen because there could be more than
       // one repetition symbols in a regex i.e. `a?+{2,3}`.
@@ -655,7 +655,7 @@ export const tokenizer = (regexpStr: string, flags?: string): Root => {
           i = repetition.nextIndex;
           pushRepetition(repetition.result.min, repetition.result.max, startCol);
         } else {
-          last.push({
+          currentStack.push({
             type: types.CHAR,
             value: 123,
           });
@@ -665,10 +665,10 @@ export const tokenizer = (regexpStr: string, flags?: string): Root => {
       }
 
       case '?': {
-        if (last.length === 0) {
+        if (currentStack.length === 0) {
           throw repeatError(i);
         }
-        const lastToken = last[last.length - 1];
+        const lastToken = currentStack[currentStack.length - 1];
         if (lastToken && lastToken.type === types.REPETITION) {
           const repetition = lastToken as Repetition;
           if (repetition.lazy) {
@@ -692,7 +692,7 @@ export const tokenizer = (regexpStr: string, flags?: string): Root => {
 
       // Default is a character that is not `\[](){}?+*^$`.
       default:
-        last.push({
+        currentStack.push({
           type: types.CHAR,
           value: c.charCodeAt(0),
         });

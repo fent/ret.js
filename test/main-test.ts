@@ -1422,7 +1422,7 @@ describe('Regexp Tokenizer', () => {
       });
     });
 
-    it('Falls back to literal characters for incomplete or invalid hex and control escapes', () => {
+    it('Falls back to literal characters for incomplete or invalid hex escapes', () => {
       assert.deepStrictEqual(ret('\\xZZ'), {
         type: types.ROOT,
         stack: [char('x'), char('Z'), char('Z')],
@@ -1435,13 +1435,39 @@ describe('Regexp Tokenizer', () => {
         type: types.ROOT,
         stack: [char('u'), char('0'), char('0'), char('4'), char('G')],
       });
+    });
+
+    it('Keeps the backslash of a \\c that is not followed by a letter', () => {
       assert.deepStrictEqual(ret('\\c!'), {
         type: types.ROOT,
-        stack: [char('c'), char('!')],
+        stack: [char('\\'), char('c'), char('!')],
       });
       assert.deepStrictEqual(ret('\\c'), {
         type: types.ROOT,
-        stack: [char('c')],
+        stack: [char('\\'), char('c')],
+      });
+      assert.deepStrictEqual(ret('\\c@\\c_'), {
+        type: types.ROOT,
+        stack: charStr('\\c@\\c_'),
+      });
+      assert.deepStrictEqual(ret('\\c\\\\'), {
+        type: types.ROOT,
+        stack: charStr('\\c\\'),
+      });
+      assert.deepStrictEqual(ret('[\\c]'), {
+        type: types.ROOT,
+        stack: [{ type: types.SET, set: [char('\\'), char('c')], not: false }],
+      });
+    });
+
+    it('Reads \\c with a digit or _ inside a class as a control char', () => {
+      assert.deepStrictEqual(ret('[\\c1\\c_]'), {
+        type: types.ROOT,
+        stack: [{
+          type: types.SET,
+          set: [{ type: types.CHAR, value: 17 }, { type: types.CHAR, value: 31 }],
+          not: false,
+        }],
       });
     });
   });

@@ -38,14 +38,15 @@ const modifierProperties = {
 const isModifier = (flag: string): flag is keyof typeof modifierProperties =>
   Object.hasOwn(modifierProperties, flag);
 
-// Maps `\cX` control escapes to their ASCII control code by index (`@` = 0, `A` = 1, ...).
-const CTRL = '@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^ ?';
-
 // ASCII '0' (48) through '9' (57).
 const isDigitCode = (charCode: number): boolean => charCode >= 48 && charCode <= 57;
 
 // ASCII '0' (48) through '7' (55).
 const isOctalCode = (charCode: number): boolean => charCode >= 48 && charCode <= 55;
+
+// ASCII 'A'-'Z' (65-90) and 'a'-'z' (97-122).
+const isLetterCode = (charCode: number): boolean =>
+  (charCode >= 65 && charCode <= 90) || (charCode >= 97 && charCode <= 122);
 
 // Converts an ASCII hex digit char code to its numeric value (0-15), or -1 if invalid.
 const hexValue = (charCode: number): number => {
@@ -128,12 +129,6 @@ const readEscapedChar = (str: string, slashIndex: number): MaybeReadResult<numbe
     case 'x':
       return readHex(str, slashIndex + 2, 2);
 
-    case 'c': {
-      const ch = str[slashIndex + 2];
-      const value = ch ? CTRL.indexOf(ch.toUpperCase()) : -1;
-      return value === -1 ? null : { result: value, nextIndex: slashIndex + 3 };
-    }
-
     // TAB, LF, VT, FF, CR ASCII codes.
     case 't':
       return { result: 9, nextIndex: slashIndex + 2 };
@@ -207,6 +202,16 @@ function readEscapedToken(str: string, slashIndex: number, inClass: boolean): Re
         };
       }
     }
+  }
+
+  if (escapedType === 'c') {
+    // `\c` and a letter is a control char (`\cJ` is LF). Inside a class a digit or `_` also works.
+    const code = str.charCodeAt(slashIndex + 2);
+    if (isLetterCode(code) || (inClass && (isDigitCode(code) || code === 95))) {
+      return { result: { type: types.CHAR, value: code % 32 }, nextIndex: slashIndex + 3 };
+    }
+    // Otherwise the backslash is a plain char, and `c` is read again as itself.
+    return { result: { type: types.CHAR, value: 92 }, nextIndex: slashIndex + 1 };
   }
 
   // Unrecognized or incomplete escapes (e.g. `\a`, `\xZZ`) fall back to the literal character.

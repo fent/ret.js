@@ -525,7 +525,10 @@ export const tokenizer = (regexpStr: string): Root => {
           } else {
             throw columnError(regexpStr, `Invalid group, character '${c}' after '?'`, i - 1);
           }
-        } else {
+        }
+
+        // Named groups are numbered together with the unnamed ones.
+        if (group.remember) {
           groupCount += 1;
         }
 

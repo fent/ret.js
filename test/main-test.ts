@@ -744,6 +744,38 @@ describe('Regexp Tokenizer', () => {
     });
   });
 
+  describe('Reference to a named group', () => {
+    const named = (name: string, value: string) => (
+      { type: types.GROUP, remember: true, name, stack: [char(value)] }
+    );
+
+    it('Counts the named group', () => {
+      assert.deepStrictEqual(ret('(?<x>a)\\1'), {
+        type: types.ROOT,
+        stack: [named('x', 'a'), { type: types.REFERENCE, value: 1 }],
+      });
+    });
+
+    it('Counts a named group that comes after the reference', () => {
+      assert.deepStrictEqual(ret('\\1(?<x>a)'), {
+        type: types.ROOT,
+        stack: [{ type: types.REFERENCE, value: 1 }, named('x', 'a')],
+      });
+    });
+
+    it('Numbers named and unnamed groups together', () => {
+      assert.deepStrictEqual(ret('(?<x>a)(b)\\2\\3'), {
+        type: types.ROOT,
+        stack: [
+          named('x', 'a'),
+          { type: types.GROUP, remember: true, stack: [char('b')] },
+          { type: types.REFERENCE, value: 2 },
+          { type: types.CHAR, value: 3 },
+        ],
+      });
+    });
+  });
+
   describe('NOT Reference with more than one digit', () => {
     it('Reference with more than one digit', () => {
       const t = ret('<(\\w+)>\\w*<\\10>');

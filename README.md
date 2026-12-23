@@ -216,7 +216,7 @@ ret.js will throw errors if given a string with an invalid regular expression. A
 `ret` parses a subset of [JavaScript regular expression syntax](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RegExp) and is not a complete syntax validator — some unsupported constructs are tokenized as literal characters instead of throwing.
 
 ### Partial support
-* Named capturing groups `(?<name>...)`: ASCII identifier names only (non-ASCII Unicode names are rejected), and named captures are not yet counted when resolving numeric back-references such as `\1`.
+* Named capturing groups `(?<name>...)`: ASCII identifier names only (non-ASCII Unicode names are rejected).
 * Modifiers: inline modifier groups `(?ims-ims:...)` are supported, but external regex flags (such as `u`, `v`, `g`) cannot be passed to `ret()`.
 
 ### Not supported yet

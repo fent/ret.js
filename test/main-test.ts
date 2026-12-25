@@ -10,7 +10,7 @@ describe('Regexp Tokenizer', () => {
   describe('No special characters', () => {
     it('List of char tokens', () => {
       const t = ret('walnuts');
-      assert.deepEqual(t, {
+      assert.deepStrictEqual(t, {
         type: types.ROOT,
         stack: charStr('walnuts'),
       });
@@ -22,7 +22,7 @@ describe('Regexp Tokenizer', () => {
       describe('one liner', () => {
         it('Positionals at beginning and end', () => {
           const t = ret('^yes$');
-          assert.deepEqual(t, {
+          assert.deepStrictEqual(t, {
             type: types.ROOT,
             stack: [
               { type: types.POSITION, value: '^' },
@@ -39,7 +39,7 @@ describe('Regexp Tokenizer', () => {
     describe('\\b and \\B', () => {
       it('Word boundary at beginning', () => {
         const t = ret('\\bbeginning\\B');
-        assert.deepEqual(t, {
+        assert.deepStrictEqual(t, {
           type: types.ROOT,
           stack: [
             { type: types.POSITION, value: 'b' },
@@ -64,37 +64,37 @@ describe('Regexp Tokenizer', () => {
 
     it('Words set', () => {
       assert.ok(Array.isArray(t.stack));
-      assert.deepEqual(t.stack[0], sets.words());
+      assert.deepStrictEqual(t.stack[0], sets.words());
     });
 
     it('Non-Words set', () => {
       assert.ok(Array.isArray(t.stack));
-      assert.deepEqual(t.stack[1], sets.notWords());
+      assert.deepStrictEqual(t.stack[1], sets.notWords());
     });
 
     it('Integer set', () => {
       assert.ok(Array.isArray(t.stack));
-      assert.deepEqual(t.stack[2], sets.ints());
+      assert.deepStrictEqual(t.stack[2], sets.ints());
     });
 
     it('Non-Integer set', () => {
       assert.ok(Array.isArray(t.stack));
-      assert.deepEqual(t.stack[3], sets.notInts());
+      assert.deepStrictEqual(t.stack[3], sets.notInts());
     });
 
     it('Whitespace set', () => {
       assert.ok(Array.isArray(t.stack));
-      assert.deepEqual(t.stack[4], sets.whitespace());
+      assert.deepStrictEqual(t.stack[4], sets.whitespace());
     });
 
     it('Non-Whitespace set', () => {
       assert.ok(Array.isArray(t.stack));
-      assert.deepEqual(t.stack[5], sets.notWhitespace());
+      assert.deepStrictEqual(t.stack[5], sets.notWhitespace());
     });
 
     it('Any character set', () => {
       assert.ok(Array.isArray(t.stack));
-      assert.deepEqual(t.stack[6], sets.anyChar());
+      assert.deepStrictEqual(t.stack[6], sets.anyChar());
     });
 
     it('Includes source shorthand on predefined sets only', () => {
@@ -135,7 +135,7 @@ describe('Regexp Tokenizer', () => {
   describe('Custom sets', () => {
     it('Class contains all characters and range', () => {
       const t = ret('[$!a-z123] thing [^0-9]');
-      assert.deepEqual(t, {
+      assert.deepStrictEqual(t, {
         type: types.ROOT,
         stack: [
           {
@@ -183,7 +183,7 @@ describe('Regexp Tokenizer', () => {
         const LINE_SEPARATOR = '\u2028';
         const PAGE_SEPARATOR = '\u2029';
 
-        assert.deepEqual(t, {
+        assert.deepStrictEqual(t, {
           type: types.ROOT,
           stack: [
             {
@@ -200,7 +200,7 @@ describe('Regexp Tokenizer', () => {
   describe('Two sets in a row with dash in between', () => {
     it('Contains both classes and no range', () => {
       const t = ret('[01]-[ab]');
-      assert.deepEqual(t, {
+      assert.deepStrictEqual(t, {
         type: types.ROOT,
         stack: [
           {
@@ -222,7 +222,7 @@ describe('Regexp Tokenizer', () => {
   describe('| (Pipe)', () => {
     it('Returns root object with options', () => {
       const t = ret('foo|bar|za');
-      assert.deepEqual(t, {
+      assert.deepStrictEqual(t, {
         type: types.ROOT,
         options: [charStr('foo'), charStr('bar'), charStr('za')],
       });
@@ -233,7 +233,7 @@ describe('Regexp Tokenizer', () => {
     describe('with no special characters', () => {
       it('Token list contains group token', () => {
         const t = ret('hey (there)');
-        assert.deepEqual(t, {
+        assert.deepStrictEqual(t, {
           type: types.ROOT,
           stack: [
             char('h'),
@@ -253,7 +253,7 @@ describe('Regexp Tokenizer', () => {
     describe('that is not remembered', () => {
       it('Remember is false on the group object', () => {
         const t = ret('(?:loner)');
-        assert.deepEqual(t, {
+        assert.deepStrictEqual(t, {
           type: types.ROOT,
           stack: [
             {
@@ -269,7 +269,7 @@ describe('Regexp Tokenizer', () => {
     describe('matched previous clause if not followed by this', () => {
       it('Returns a group', () => {
         const t = ret('what(?!ever)');
-        assert.deepEqual(t, {
+        assert.deepStrictEqual(t, {
           type: types.ROOT,
           stack: [
             char('w'),
@@ -290,7 +290,7 @@ describe('Regexp Tokenizer', () => {
     describe('matched next clause if preceded by this', () => {
       it('Returns a lookbehind group', () => {
         const t = ret('(?<=\\$)\\d');
-        assert.deepEqual(t, {
+        assert.deepStrictEqual(t, {
           type: types.ROOT,
           stack: [
             {
@@ -309,7 +309,7 @@ describe('Regexp Tokenizer', () => {
     describe('matched next clause if not preceded by this', () => {
       it('Returns a lookbehind group', () => {
         const t = ret('(?<!d)baz');
-        assert.deepEqual(t, {
+        assert.deepStrictEqual(t, {
           type: types.ROOT,
           stack: [
             {
@@ -328,7 +328,7 @@ describe('Regexp Tokenizer', () => {
     describe('lookbehind inside a lookahead, and the reverse', () => {
       it('Nests both kinds of group', () => {
         const t = ret('(?=(?<=a)b)(?<!(?=c)c)');
-        assert.deepEqual(t, {
+        assert.deepStrictEqual(t, {
           type: types.ROOT,
           stack: [
             {
@@ -369,7 +369,7 @@ describe('Regexp Tokenizer', () => {
     describe('lookbehind with alternation', () => {
       it('Returns a lookbehind group with options', () => {
         const t = ret('(?<!a|bc)');
-        assert.deepEqual(t, {
+        assert.deepStrictEqual(t, {
           type: types.ROOT,
           stack: [
             {
@@ -387,7 +387,7 @@ describe('Regexp Tokenizer', () => {
     describe('empty lookbehind', () => {
       it('Returns a lookbehind group with an empty stack', () => {
         const t = ret('(?<=)a');
-        assert.deepEqual(t, {
+        assert.deepStrictEqual(t, {
           type: types.ROOT,
           stack: [
             {
@@ -406,7 +406,7 @@ describe('Regexp Tokenizer', () => {
     describe('matched next clause', () => {
       it('Returns a group', () => {
         const t = ret('hello(?= there)');
-        assert.deepEqual(t, {
+        assert.deepStrictEqual(t, {
           type: types.ROOT,
           stack: [
             char('h'),
@@ -428,25 +428,25 @@ describe('Regexp Tokenizer', () => {
     describe('with a name written with unicode escapes', () => {
       it('Decodes the name', () => {
         const t = ret('(?<\\u0061\\u0062>c)');
-        assert.deepEqual(t.stack, [{ type: types.GROUP, remember: true, name: 'ab', stack: [char('c')] }]);
+        assert.deepStrictEqual(t.stack, [{ type: types.GROUP, remember: true, name: 'ab', stack: [char('c')] }]);
       });
       it('Closes the name at a unicode-escaped >, as JavaScript engines do', () => {
         const t = ret('(?<n\\u003E>a)');
-        assert.deepEqual(t.stack, [{ type: types.GROUP, remember: true, name: 'n', stack: charStr('>a') }]);
+        assert.deepStrictEqual(t.stack, [{ type: types.GROUP, remember: true, name: 'n', stack: charStr('>a') }]);
       });
     });
 
     describe('with an escaped character in the body', () => {
       it('Decodes it as text', () => {
         const t = ret('(?=\\x3D)');
-        assert.deepEqual(t.stack, [{ type: types.GROUP, remember: false, followedBy: true, stack: [char('=')] }]);
+        assert.deepStrictEqual(t.stack, [{ type: types.GROUP, remember: false, followedBy: true, stack: [char('=')] }]);
       });
     });
 
     describe('with subgroup', () => {
       it('Groups within groups', () => {
         const t = ret('a(b(c|(?:d))fg) @_@');
-        assert.deepEqual(t, {
+        assert.deepStrictEqual(t, {
           type: types.ROOT,
           stack: [
             char('a'),
@@ -486,7 +486,7 @@ describe('Regexp Tokenizer', () => {
     describe('with name', () => {
       it('parse as groups', () => {
         const t = ret('(?<year>\\d{4})-(?<month>\\d{2})-(?<day>\\d{2})');
-        assert.deepEqual(t, {
+        assert.deepStrictEqual(t, {
           type: types.ROOT,
           stack: [
             {
@@ -519,7 +519,7 @@ describe('Regexp Tokenizer', () => {
     describe('exact amount', () => {
       it('Min and max are the same', () => {
         const t = ret('(?:pika){2}');
-        assert.deepEqual(t, {
+        assert.deepStrictEqual(t, {
           type: types.ROOT,
           stack: [
             {
@@ -540,7 +540,7 @@ describe('Regexp Tokenizer', () => {
     describe('minimum amount only', () => {
       it('To infinity', () => {
         const t = ret('NO{6,}');
-        assert.deepEqual(t, {
+        assert.deepStrictEqual(t, {
           type: types.ROOT,
           stack: [
             char('N'),
@@ -558,7 +558,7 @@ describe('Regexp Tokenizer', () => {
     describe('both minimum and maximum', () => {
       it('Min and max differ and min < max', () => {
         const t = ret('pika\\.\\.\\. chu{3,20}!{1,2}');
-        assert.deepEqual(t, {
+        assert.deepStrictEqual(t, {
           type: types.ROOT,
           stack: [
             ...charStr('pika... ch'),
@@ -572,7 +572,7 @@ describe('Regexp Tokenizer', () => {
     describe('Brackets around a non-repetitional', () => {
       it('Returns a non-repetitional', () => {
         const t = ret('a{mustache}');
-        assert.deepEqual(t, {
+        assert.deepStrictEqual(t, {
           type: types.ROOT,
           stack: charStr('a{mustache}'),
         });
@@ -584,7 +584,7 @@ describe('Regexp Tokenizer', () => {
     describe('? (Optional)', () => {
       it('Get back correct min and max', () => {
         const t = ret('hey(?: you)?');
-        assert.deepEqual(t, {
+        assert.deepStrictEqual(t, {
           type: types.ROOT,
           stack: [
             ...charStr('hey'),
@@ -606,7 +606,7 @@ describe('Regexp Tokenizer', () => {
     describe('+ (At least one)', () => {
       it('Correct min and max', () => {
         const t = ret('(no )+');
-        assert.deepEqual(t, {
+        assert.deepStrictEqual(t, {
           type: types.ROOT,
           stack: [
             {
@@ -627,7 +627,7 @@ describe('Regexp Tokenizer', () => {
     describe('* (Any amount)', () => {
       it('0 to Infinity', () => {
         const t = ret('XF*D');
-        assert.deepEqual(t, {
+        assert.deepStrictEqual(t, {
           type: types.ROOT,
           stack: [
             char('X'),
@@ -646,7 +646,7 @@ describe('Regexp Tokenizer', () => {
     describe('Lazy repetitional', () => {
       it('+? (At least one, lazy)', () => {
         const t = ret('a+?');
-        assert.deepEqual(t, {
+        assert.deepStrictEqual(t, {
           type: types.ROOT,
           stack: [
             {
@@ -662,7 +662,7 @@ describe('Regexp Tokenizer', () => {
 
       it('*? (Any amount, lazy)', () => {
         const t = ret('b*?');
-        assert.deepEqual(t, {
+        assert.deepStrictEqual(t, {
           type: types.ROOT,
           stack: [
             {
@@ -678,7 +678,7 @@ describe('Regexp Tokenizer', () => {
 
       it('?? (Optional, lazy)', () => {
         const t = ret('c??');
-        assert.deepEqual(t, {
+        assert.deepStrictEqual(t, {
           type: types.ROOT,
           stack: [
             {
@@ -694,7 +694,7 @@ describe('Regexp Tokenizer', () => {
 
       it('{min,max}? (Custom range, lazy)', () => {
         const t = ret('d{2,5}?');
-        assert.deepEqual(t, {
+        assert.deepStrictEqual(t, {
           type: types.ROOT,
           stack: [
             {
@@ -713,7 +713,7 @@ describe('Regexp Tokenizer', () => {
   describe('Reference', () => {
     it('Reference a group', () => {
       const t = ret('<(\\w+)>\\w*<\\1>');
-      assert.deepEqual(t, {
+      assert.deepStrictEqual(t, {
         type: types.ROOT,
         stack: [
           char('<'),
@@ -803,7 +803,7 @@ describe('Regexp Tokenizer', () => {
   describe('NOT Reference to a lookbehind', () => {
     it('Does not count the lookbehind as a group', () => {
       const t = ret('(?<=a)(b)\\2');
-      assert.deepEqual(t, {
+      assert.deepStrictEqual(t, {
         type: types.ROOT,
         stack: [
           { type: types.GROUP, remember: false, followedBy: true, lookBehind: true, stack: [char('a')] },
@@ -817,7 +817,7 @@ describe('Regexp Tokenizer', () => {
   describe('Reference to a group inside a lookbehind', () => {
     it('Counts the group inside the lookbehind', () => {
       const t = ret('(?<!(a))(b)\\2');
-      assert.deepEqual(t, {
+      assert.deepStrictEqual(t, {
         type: types.ROOT,
         stack: [
           {
@@ -869,7 +869,7 @@ describe('Regexp Tokenizer', () => {
   describe('NOT Reference with more than one digit', () => {
     it('Reference with more than one digit', () => {
       const t = ret('<(\\w+)>\\w*<\\10>');
-      assert.deepEqual(t, {
+      assert.deepStrictEqual(t, {
         type: types.ROOT,
         stack: [
           char('<'),
@@ -903,7 +903,7 @@ describe('Regexp Tokenizer', () => {
   describe('Reference with more than one digit', () => {
     it('Reference with more than one digit', () => {
       const t = ret('(a)(b)(c)(d)(e)(f)(g)(h)(i)(j) - \\10');
-      assert.deepEqual(t, {
+      assert.deepStrictEqual(t, {
         type: 0,
         stack: [
           { type: types.GROUP, stack: [char('a')], remember: true },
@@ -928,7 +928,7 @@ describe('Regexp Tokenizer', () => {
   describe('NOT Reference with more than one digit (a)(b)(c)(d)(e)(f)(g)(h)(i) - \\10', () => {
     it('Reference with more than one digit', () => {
       const t = ret('(a)(b)(c)(d)(e)(f)(g)(h)(i) - \\10');
-      assert.deepEqual(t, {
+      assert.deepStrictEqual(t, {
         type: 0,
         stack: [
           { type: types.GROUP, stack: [char('a')], remember: true },
@@ -952,7 +952,7 @@ describe('Regexp Tokenizer', () => {
   describe('Reference with more than one digit and referencing group after digit', () => {
     it('Reference with more than one digit', () => {
       const t = ret('(a)(b)(c)(d)(e)(f)(g)(h)(i) - \\10 (j)');
-      assert.deepEqual(t, {
+      assert.deepStrictEqual(t, {
         type: 0,
         stack: [
           { type: types.GROUP, stack: [char('a')], remember: true },
@@ -979,7 +979,7 @@ describe('Regexp Tokenizer', () => {
   describe('Nested capturing groups - \\1', () => {
     it('Reference with more than one digit', () => {
       const t = ret('(a) ((b) (c)) - \\1');
-      assert.deepEqual(t, {
+      assert.deepStrictEqual(t, {
         type: 0,
         stack: [
           { type: types.GROUP, stack: [char('a')], remember: true },
@@ -1005,7 +1005,7 @@ describe('Regexp Tokenizer', () => {
   describe('Nested capturing groups - \\2', () => {
     it('Reference with more than one digit', () => {
       const t = ret('(a) ((b) (c)) - \\2');
-      assert.deepEqual(t, {
+      assert.deepStrictEqual(t, {
         type: 0,
         stack: [
           { type: types.GROUP, stack: [char('a')], remember: true },
@@ -1031,7 +1031,7 @@ describe('Regexp Tokenizer', () => {
   describe('Nested capturing groups - \\3', () => {
     it('Reference with more than one digit', () => {
       const t = ret('(a) ((b) (c)) - \\3');
-      assert.deepEqual(t, {
+      assert.deepStrictEqual(t, {
         type: 0,
         stack: [
           { type: types.GROUP, stack: [char('a')], remember: true },
@@ -1057,7 +1057,7 @@ describe('Regexp Tokenizer', () => {
   describe('Nested capturing groups - \\4', () => {
     it('Reference with more than one digit', () => {
       const t = ret('(a) ((b) (c)) - \\4');
-      assert.deepEqual(t, {
+      assert.deepStrictEqual(t, {
         type: 0,
         stack: [
           { type: types.GROUP, stack: [char('a')], remember: true },
@@ -1083,7 +1083,7 @@ describe('Regexp Tokenizer', () => {
   describe('Nested capturing groups - \\5 (character)', () => {
     it('Reference with more than one digit', () => {
       const t = ret('(a) ((b) (c)) - \\5');
-      assert.deepEqual(t, {
+      assert.deepStrictEqual(t, {
         type: 0,
         stack: [
           { type: types.GROUP, stack: [char('a')], remember: true },

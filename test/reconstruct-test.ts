@@ -159,6 +159,9 @@ describe('Regexp Reconstruction', () => {
         ]);
       });
       describe('Reference', () => inverseTestFactory('<(\\w+)>\\w*<\\1>'));
+      describe('Reference followed by a digit', () => {
+        multiInverseTestFactory(['(a)\\1\\x30', '(a)\\1\\x39+?', '(a)(?:b|\\1\\x312)', '(a)\\1b0']);
+      });
       describe('Simplifications', () => {
         multiInverseTestFactory(['[_a-zA-Z0-9]', '[0-9]', '[^_a-zA-Z0-9]', '[^0-9]']);
       });

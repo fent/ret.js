@@ -263,6 +263,9 @@ const tokenizeClassAt = (str: string, index: number, regexpStr: string): [SetTok
       // Either way the second atom is used up, so in `[\d-a-z]` the `a` cannot start a range.
       const second = readClassToken(str, first.nextIndex + 1);
       if (first.result.type === types.CHAR && second.result.type === types.CHAR) {
+        if (first.result.value > second.result.value) {
+          throw columnError(regexpStr, 'Range out of order in character class', first.nextIndex);
+        }
         tokens.push({
           type: types.RANGE,
           from: first.result.value,

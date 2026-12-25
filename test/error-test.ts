@@ -120,4 +120,11 @@ describe('Regexp Tokenizer Errors', () => {
     testThrow('(?<foo>a)\\k<>', "Invalid capture group name, character '>' after '<' at column 13");
     testThrow('(?<foo>a)\\k<foo', "Unclosed capture group name, expected '>', found 'undefined' at column 16");
   });
+
+  it('Range out of order in character class', () => {
+    testThrow('[z-a]', 'Range out of order in character class at column 2');
+    testThrow('[9-0]', 'Range out of order in character class at column 2');
+    testThrow('[\\x7a-\\x61]', 'Range out of order in character class at column 5');
+    testThrow('[\\W--\\x-Ax]', 'Range out of order in character class at column 7');
+  });
 });

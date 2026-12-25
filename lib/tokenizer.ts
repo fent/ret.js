@@ -398,7 +398,7 @@ export const tokenizer = (regexpStr: string, flags?: string): Root => {
 
   let referenceQueue: ReferenceQueue = [];
   let namedReferenceQueue: NamedReferenceEntry[] | null = null;
-  let namedGroups: Map<string, number> | null = null;
+  let hasNamedGroup = false;
   let groupCount = 0;
 
   const repeatError = (col: number): SyntaxError =>
@@ -587,10 +587,7 @@ export const tokenizer = (regexpStr: string, flags?: string): Root => {
         if (group.remember) {
           groupCount += 1;
           if (group.name) {
-            namedGroups ??= new Map();
-            if (!namedGroups.has(group.name)) {
-              namedGroups.set(group.name, groupCount);
-            }
+            hasNamedGroup = true;
           }
         }
 
@@ -709,10 +706,34 @@ export const tokenizer = (regexpStr: string, flags?: string): Root => {
 
   updateReferences(referenceQueue, groupCount);
   if (namedReferenceQueue) {
-    updateNamedReferences(namedReferenceQueue, namedGroups, regexpStr);
+    updateNamedReferences(namedReferenceQueue, hasNamedGroup ? start : null, regexpStr);
   }
 
   return start;
+};
+
+const collectNamedGroups = (
+  node: Root | Group,
+  namedGroups: Map<string, number>,
+  counter = { count: 0 },
+): void => {
+  const branches = node.options ?? [node.stack];
+  for (const branch of branches) {
+    for (let token of branch) {
+      while (token.type === types.REPETITION) {
+        token = token.value;
+      }
+      if (token.type === types.GROUP) {
+        if (token.remember) {
+          counter.count += 1;
+          if (token.name && !namedGroups.has(token.name)) {
+            namedGroups.set(token.name, counter.count);
+          }
+        }
+        collectNamedGroups(token, namedGroups, counter);
+      }
+    }
+  }
 };
 
 const replaceWithChars = (refToken: Reference, stack: Token[], index: number, values: number[]) => {
@@ -736,10 +757,12 @@ const replaceWithChars = (refToken: Reference, stack: Token[], index: number, va
 
 function updateNamedReferences(
   namedReferenceQueue: NamedReferenceEntry[],
-  namedGroups: Map<string, number> | null,
+  root: Root | null,
   regexpStr: string,
 ) {
-  if (namedGroups) {
+  if (root) {
+    const namedGroups = new Map<string, number>();
+    collectNamedGroups(root, namedGroups);
     for (const elem of namedReferenceQueue) {
       if ('error' in elem) {
         throw elem.error;

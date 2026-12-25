@@ -1158,6 +1158,19 @@ describe('Regexp Tokenizer', () => {
   });
 
   describe('Range (in set) test cases', () => {
+    describe('A class escape before a dash [\\d-a-z]', () => {
+      it('Does not make a range from the char after the dash', () => {
+        const t = ret('[\\d-a-z]');
+        assert.deepStrictEqual(t, {
+          type: types.ROOT,
+          stack: [{
+            type: types.SET,
+            set: [sets.ints(), char('-'), char('a'), char('-'), char('z')],
+            not: false,
+          }],
+        });
+      });
+    });
     describe('Testing complex range cases', () => {
       describe('token.from is a hyphen and the range is preceded by a single character [a\\--\\-]', () => {
         it('Tokenizes correctly', () => {

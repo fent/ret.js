@@ -252,22 +252,24 @@ const tokenizeClassAt = (str: string, index: number, regexpStr: string): [SetTok
 
     const first = readClassToken(str, i);
     if (
-      first.result.type === types.CHAR &&
       str[first.nextIndex] === '-' &&
       first.nextIndex + 1 < str.length &&
       str[first.nextIndex + 1] !== ']'
     ) {
       // Only char-to-char pairs become ranges; predefined sets keep the dash literal.
+      // Either way the second atom is used up, so in `[\d-a-z]` the `a` cannot start a range.
       const second = readClassToken(str, first.nextIndex + 1);
-      if (second.result.type === types.CHAR) {
+      if (first.result.type === types.CHAR && second.result.type === types.CHAR) {
         tokens.push({
           type: types.RANGE,
           from: first.result.value,
           to: second.result.value,
         });
-        i = second.nextIndex;
-        continue;
+      } else {
+        tokens.push(first.result, { type: types.CHAR, value: 45 }, second.result);
       }
+      i = second.nextIndex;
+      continue;
     }
 
     tokens.push(first.result);

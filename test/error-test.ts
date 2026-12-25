@@ -2,11 +2,11 @@ import assert from 'assert';
 import ret from '../lib';
 
 describe('Regexp Tokenizer Errors', () => {
-  const testThrow = (regexp: string, message: string) => {
+  const testThrow = (regexp: string, message: string, flags?: string) => {
     const expectedMessage = `Invalid regular expression: /${regexp}/: ${message}`;
     assert.throws(
       () => {
-        ret(regexp);
+        ret(regexp, flags);
       },
       {
         message: expectedMessage,
@@ -136,5 +136,13 @@ describe('Regexp Tokenizer Errors', () => {
     testThrow('[9-0]', 'Range out of order in character class at column 2');
     testThrow('[\\x7a-\\x61]', 'Range out of order in character class at column 5');
     testThrow('[\\W--\\x-Ax]', 'Range out of order in character class at column 7');
+  });
+
+  it('Invalid Unicode code-point escapes in u/v mode', () => {
+    testThrow('\\u{}', 'Invalid Unicode escape at column 0', 'u');
+    testThrow('\\u{', 'Invalid Unicode escape at column 0', 'u');
+    testThrow('\\u{1F600', 'Invalid Unicode escape at column 0', 'u');
+    testThrow('\\u{ZZZZ}', 'Invalid Unicode escape at column 0', 'u');
+    testThrow('\\u{110000}', 'Invalid Unicode escape at column 0', 'u');
   });
 });

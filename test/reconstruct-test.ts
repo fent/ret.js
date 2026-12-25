@@ -608,6 +608,11 @@ describe('Regexp Reconstruction', () => {
           assert.deepStrictEqual(res, '0-\\]');
         });
       });
+      describe('Reconstructs astral Unicode characters and ranges', () => {
+        it('Preserves supplementary code points', () => {
+          assert.deepStrictEqual(reconstruct(ret('😀+[😀-🙏]', 'u')), '😀+[😀-🙏]');
+        });
+      });
     });
   });
 });

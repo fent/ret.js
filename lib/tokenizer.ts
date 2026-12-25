@@ -136,15 +136,49 @@ const readOctal = (str: string, index: number): ReadResult<number> => {
   return { result: value, nextIndex };
 };
 
-const readEscapedChar = (str: string, slashIndex: number): MaybeReadResult<number> => {
+const combineSurrogatePair = (high: number, low: number): number =>
+  ((high - 0xD800) << 10) + (low - 0xDC00) + 0x10000;
+
+const isHighSurrogate = (code: number): boolean => code >= 0xD800 && code <= 0xDBFF;
+const isLowSurrogate = (code: number): boolean => code >= 0xDC00 && code <= 0xDFFF;
+
+const readEscapedChar = (
+  str: string,
+  slashIndex: number,
+  unicode: boolean,
+): MaybeReadResult<number> => {
   // Octal escapes like `\0`, `\033`, or `\12` inside a class.
   if (isOctalCode(str.charCodeAt(slashIndex + 1))) {
     return readOctal(str, slashIndex + 1);
   }
 
   switch (str[slashIndex + 1]) {
-    case 'u':
-      return readHex(str, slashIndex + 2, 4);
+    case 'u': {
+      if (unicode && str[slashIndex + 2] === '{') {
+        const codePoint = readCodePoint(str, slashIndex + 2);
+        if (!codePoint) {
+          throw columnError(str, 'Invalid Unicode escape', slashIndex);
+        }
+        return codePoint;
+      }
+      const hex = readHex(str, slashIndex + 2, 4);
+      if (
+        unicode &&
+        hex &&
+        isHighSurrogate(hex.result) &&
+        str[hex.nextIndex] === '\\' &&
+        str[hex.nextIndex + 1] === 'u'
+      ) {
+        const low = readHex(str, hex.nextIndex + 2, 4);
+        if (low && isLowSurrogate(low.result)) {
+          return {
+            result: combineSurrogatePair(hex.result, low.result),
+            nextIndex: low.nextIndex,
+          };
+        }
+      }
+      return hex;
+    }
 
     case 'x':
       return readHex(str, slashIndex + 2, 2);
@@ -189,9 +223,14 @@ const readSet = (escapedType: string): SetToken | null => {
   }
 };
 
-function readEscapedToken(str: string, slashIndex: number, inClass: true): ReadResult<ClassToken>;
-function readEscapedToken(str: string, slashIndex: number, inClass: false): ReadResult<EscapedToken>;
-function readEscapedToken(str: string, slashIndex: number, inClass: boolean): ReadResult<EscapedToken> {
+function readEscapedToken(str: string, slashIndex: number, inClass: true, unicode: boolean): ReadResult<ClassToken>;
+function readEscapedToken(str: string, slashIndex: number, inClass: false, unicode: boolean): ReadResult<EscapedToken>;
+function readEscapedToken(
+  str: string,
+  slashIndex: number,
+  inClass: boolean,
+  unicode: boolean,
+): ReadResult<EscapedToken> {
   const escapedType = str[slashIndex + 1];
   const setToken = readSet(escapedType);
   if (setToken) {
@@ -235,7 +274,7 @@ function readEscapedToken(str: string, slashIndex: number, inClass: boolean): Re
   }
 
   // Unrecognized or incomplete escapes (e.g. `\a`, `\xZZ`) fall back to the literal character.
-  const decoded = readEscapedChar(str, slashIndex);
+  const decoded = readEscapedChar(str, slashIndex, unicode);
   return {
     result: {
       type: types.CHAR,
@@ -245,18 +284,24 @@ function readEscapedToken(str: string, slashIndex: number, inClass: boolean): Re
   };
 }
 
-const readClassToken = (str: string, index: number): ReadResult<ClassToken> => {
+const readClassToken = (str: string, index: number, unicode: boolean): ReadResult<ClassToken> => {
   if (str[index] === '\\') {
-    return readEscapedToken(str, index, true);
+    return readEscapedToken(str, index, true, unicode);
   }
 
+  const code = unicode ? str.codePointAt(index) : str.charCodeAt(index);
   return {
-    result: { type: types.CHAR, value: str.charCodeAt(index) },
-    nextIndex: index + 1,
+    result: { type: types.CHAR, value: code },
+    nextIndex: index + (code > 0xFFFF ? 2 : 1),
   };
 };
 
-const tokenizeClassAt = (str: string, index: number, regexpStr: string): [SetTokens, number] => {
+const tokenizeClassAt = (
+  str: string,
+  index: number,
+  unicode: boolean,
+  regexpStr: string,
+): [SetTokens, number] => {
   const tokens: SetTokens = [];
   let i = index;
 
@@ -270,7 +315,7 @@ const tokenizeClassAt = (str: string, index: number, regexpStr: string): [SetTok
       break;
     }
 
-    const first = readClassToken(str, i);
+    const first = readClassToken(str, i, unicode);
     if (
       str[first.nextIndex] === '-' &&
       first.nextIndex + 1 < str.length &&
@@ -278,7 +323,7 @@ const tokenizeClassAt = (str: string, index: number, regexpStr: string): [SetTok
     ) {
       // Only char-to-char pairs become ranges; predefined sets keep the dash literal.
       // Either way the second atom is used up, so in `[\d-a-z]` the `a` cannot start a range.
-      const second = readClassToken(str, first.nextIndex + 1);
+      const second = readClassToken(str, first.nextIndex + 1, unicode);
       if (first.result.type === types.CHAR && second.result.type === types.CHAR) {
         if (first.result.value > second.result.value) {
           throw columnError(regexpStr, 'Range out of order in character class', first.nextIndex);
@@ -413,6 +458,7 @@ export const tokenizer = (regexpStr: string, flags?: string): Root => {
   let groupStack: (Group | Root)[] = [];
   let dotAll = !!flags?.includes('s');
   let dotAllStack: boolean[] = [];
+  const unicode = !!flags && (flags.includes('u') || flags.includes('v'));
 
   let referenceQueue: ReferenceQueue = [];
   let namedReferenceQueue: NamedReferenceEntry[] | null = null;
@@ -500,7 +546,7 @@ export const tokenizer = (regexpStr: string, flags?: string): Root => {
             break;
           }
         }
-        const escaped = readEscapedToken(str, i - 1, false);
+        const escaped = readEscapedToken(str, i - 1, false, unicode);
         currentStack.push(escaped.result);
         if (escaped.result.type === types.REFERENCE) {
           referenceQueue.push({
@@ -537,7 +583,7 @@ export const tokenizer = (regexpStr: string, flags?: string): Root => {
         }
 
         // Get all the characters in class.
-        let classTokens = tokenizeClassAt(str, i, regexpStr);
+        let classTokens = tokenizeClassAt(str, i, unicode, regexpStr);
 
         // Advance index past closing ']'.
         i = classTokens[1];
@@ -709,11 +755,16 @@ export const tokenizer = (regexpStr: string, flags?: string): Root => {
 
 
       // Default is a character that is not `\[](){}?+*^$`.
-      default:
+      default: {
+        const code = unicode ? str.codePointAt(i - 1) : c.charCodeAt(0);
+        if (code > 0xFFFF) {
+          i++;
+        }
         currentStack.push({
           type: types.CHAR,
-          value: c.charCodeAt(0),
+          value: code,
         });
+      }
     }
   }
 

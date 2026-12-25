@@ -19,7 +19,7 @@ export const reconstruct = (token: Tokens | Range): string => {
     case types.ROOT:
       return createAlternate(token);
     case types.CHAR: {
-      const c = String.fromCharCode(token.value);
+      const c = String.fromCodePoint(token.value);
       // Note that the escaping for characters inside classes is handled
       // in the write-set-tokens module so '-' and ']' are not escaped here
       return (/[[\\{}$^.|?*+()]/.test(c) ? '\\' : '') + c;

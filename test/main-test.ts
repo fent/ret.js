@@ -1626,6 +1626,59 @@ describe('Regexp Tokenizer', () => {
         }],
       });
     });
+
+    it('Supports \\u{...} code-point escapes and surrogate pairs in u/v mode', () => {
+      assert.deepStrictEqual(ret('\\u{61}\\u{1F600}\\u{000001F600}', 'u'), {
+        type: types.ROOT,
+        flags: 'u',
+        stack: [
+          { type: types.CHAR, value: 0x61 },
+          { type: types.CHAR, value: 0x1F600 },
+          { type: types.CHAR, value: 0x1F600 },
+        ],
+      });
+      assert.deepStrictEqual(ret('[\\u{1F600}-\\u{1F64F}]', 'v'), {
+        type: types.ROOT,
+        flags: 'v',
+        stack: [{
+          type: types.SET,
+          set: [{ type: types.RANGE, from: 0x1F600, to: 0x1F64F }],
+          not: false,
+        }],
+      });
+      // Literal surrogate pairs combine in u/v mode, and lone surrogates stay intact.
+      assert.deepStrictEqual(ret('😀+[😀-🙏]\uD83Da\uD83D[\uD83Da]', 'u'), {
+        type: types.ROOT,
+        flags: 'u',
+        stack: [
+          { type: types.REPETITION, min: 1, max: Infinity, value: { type: types.CHAR, value: 0x1F600 } },
+          { type: types.SET, set: [{ type: types.RANGE, from: 0x1F600, to: 0x1F64F }], not: false },
+          { type: types.CHAR, value: 0xD83D },
+          char('a'),
+          { type: types.CHAR, value: 0xD83D },
+          { type: types.SET, set: [{ type: types.CHAR, value: 0xD83D }, char('a')], not: false },
+        ],
+      });
+      // Escaped surrogate pairs combine in u/v mode; non-pair \uD83D\u0061 does not.
+      assert.deepStrictEqual(ret('\\uD83D\\uDE00\\uD83D\\u0061', 'u'), {
+        type: types.ROOT,
+        flags: 'u',
+        stack: [
+          { type: types.CHAR, value: 0x1F600 },
+          { type: types.CHAR, value: 0xD83D },
+          { type: types.CHAR, value: 0x61 },
+        ],
+      });
+      // Without u/v flag, \u{61} is literal 'u' repeated 61 times and surrogate pairs stay split.
+      assert.deepStrictEqual(ret('\\u{61}😀'), {
+        type: types.ROOT,
+        stack: [
+          { type: types.REPETITION, min: 61, max: 61, value: char('u') },
+          { type: types.CHAR, value: 0xD83D },
+          { type: types.CHAR, value: 0xDE00 },
+        ],
+      });
+    });
   });
 
   describe('Non-repetition braces', () => {

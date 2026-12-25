@@ -12,7 +12,7 @@ export function setChar(charCode: number): string {
     charCode === 92 ? '\\\\' :
       charCode === 93 ? '\\]' :
         charCode === 45 ? '\\-' :
-          String.fromCharCode(charCode);
+          String.fromCodePoint(charCode);
 }
 
 /**

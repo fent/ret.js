@@ -222,11 +222,10 @@ ret.js will throw errors if given a string with an invalid regular expression. A
 
 ### Partial support
 * Named capturing groups `(?<name>...)`: ASCII identifier names only (non-ASCII Unicode names are rejected).
-* Flags: `u`/`v` Unicode mode parsing semantics are not implemented.
+* Flags: `u`/`v` mode supports `\u{...}` code-point escapes and surrogate pairs, but strict escape validation and `v`-mode set operations are not implemented yet.
 
 ### Not supported yet
 * `\p{...}` and `\P{...}`: [Unicode property escapes](https://github.com/tc39/proposal-regexp-unicode-property-escapes)
-* `\u{...}`: Unicode code-point escapes, except in capture group names
 * `v`-mode character class set operations (e.g. `[[a-z]--[aeiou]]`)
 
 # Examples

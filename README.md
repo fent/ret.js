@@ -226,7 +226,7 @@ ret.js will throw errors if given a string with an invalid regular expression. A
 
 ### Not supported yet
 * `\p{...}` and `\P{...}`: [Unicode property escapes](https://github.com/tc39/proposal-regexp-unicode-property-escapes)
-* `\u{...}`: Unicode code-point escapes
+* `\u{...}`: Unicode code-point escapes, except in capture group names
 * `v`-mode character class set operations (e.g. `[[a-z]--[aeiou]]`)
 
 # Examples

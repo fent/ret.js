@@ -104,6 +104,16 @@ describe('Regexp Tokenizer Errors', () => {
     testThrow('\\x61(?<1a>b)', "Invalid capture group name, character '1' after '<' at column 8");
   });
 
+  it('Invalid code point escapes in group names', () => {
+    // Empty, not hex, not closed, above 0x10FFFF, and not ASCII.
+    // 0x10061 and 0x110061 must not be cut down to 0x61 (`a`), or 0x1003E to 0x3E (`>`).
+    for (const escape of ['\\u{}', '\\u{zz}', '\\u{61', '\\u{110061}', '\\u{4F60}', '\\u{10061}']) {
+      testThrow(`(?<${escape}>x)`, "Invalid capture group name, character '\\' after '<' at column 4");
+      testThrow(`(?<a${escape}>x)`, "Unclosed capture group name, expected '>', found '\\' at column 5");
+    }
+    testThrow('(?<a\\u{1003E}x)', "Unclosed capture group name, expected '>', found '\\' at column 5");
+  });
+
   it('Escaped lookbehind syntax', () => {
     testThrow('(?<\\x3Da)', "Invalid capture group name, character '\\' after '<' at column 4");
     testThrow('(?<\\x21a)', "Invalid capture group name, character '\\' after '<' at column 4");

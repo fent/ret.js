@@ -296,12 +296,7 @@ const readClassToken = (str: string, index: number, unicode: boolean): ReadResul
   };
 };
 
-const tokenizeClassAt = (
-  str: string,
-  index: number,
-  unicode: boolean,
-  regexpStr: string,
-): [SetTokens, number] => {
+const tokenizeClassAt = (str: string, index: number, unicode: boolean): [SetTokens, number] => {
   const tokens: SetTokens = [];
   let i = index;
 
@@ -326,7 +321,7 @@ const tokenizeClassAt = (
       const second = readClassToken(str, first.nextIndex + 1, unicode);
       if (first.result.type === types.CHAR && second.result.type === types.CHAR) {
         if (first.result.value > second.result.value) {
-          throw columnError(regexpStr, 'Range out of order in character class', first.nextIndex);
+          throw columnError(str, 'Range out of order in character class', first.nextIndex);
         }
         tokens.push({
           type: types.RANGE,
@@ -344,7 +339,7 @@ const tokenizeClassAt = (
     i = first.nextIndex;
   }
 
-  throw regexpError(regexpStr, 'Unterminated character class');
+  throw regexpError(str, 'Unterminated character class');
 };
 
 const readRepetition = (str: string, index: number): MaybeReadResult<RepetitionBounds> => {
@@ -386,11 +381,11 @@ const readGroupNameChar = (str: string, index: number): ReadResult<string> => {
   return { result: str[index], nextIndex: index + 1 };
 };
 
-const readGroupName = (str: string, index: number, regexpStr: string): ReadResult<string> => {
+const readGroupName = (str: string, index: number): ReadResult<string> => {
   const first = readGroupNameChar(str, index);
   if (!first.result || !captureGroupFirstChar.test(first.result)) {
     throw columnError(
-      regexpStr,
+      str,
       `Invalid capture group name, character '${str[index]}' after '<'`,
       index + 1,
     );
@@ -411,7 +406,7 @@ const readGroupName = (str: string, index: number, regexpStr: string): ReadResul
   }
 
   throw columnError(
-    regexpStr,
+    str,
     `Unclosed capture group name, expected '>', found '${str[i]}'`,
     i + 1,
   );
@@ -424,13 +419,12 @@ const readGroupName = (str: string, index: number, regexpStr: string): ReadResul
 const readNamedReference = (
   str: string,
   index: number,
-  regexpStr: string,
 ): ReadResult<Reference> | { error: SyntaxError } => {
   if (str[index + 1] !== '<') {
-    return { error: columnError(regexpStr, 'Invalid named reference', index) };
+    return { error: columnError(str, 'Invalid named reference', index) };
   }
   try {
-    const parsedName = readGroupName(str, index + 2, regexpStr);
+    const parsedName = readGroupName(str, index + 2);
     return {
       result: { type: types.REFERENCE, value: 0, name: parsedName.result },
       nextIndex: parsedName.nextIndex,
@@ -519,18 +513,16 @@ export const tokenizer = (regexpStr: string, flags?: string): Root => {
     return index + 1;
   };
 
-  const str = regexpStr;
-
   // Iterate through each character in string.
-  while (i < str.length) {
-    switch (c = str[i++]) {
+  while (i < regexpStr.length) {
+    switch (c = regexpStr[i++]) {
       // Handle escaped characters, inclues a few sets.
       case '\\': {
-        if (i === str.length) {
+        if (i === regexpStr.length) {
           throw regexpError(regexpStr, '\\ at end of pattern');
         }
-        if (str[i] === 'k') {
-          const parsed = readNamedReference(str, i, regexpStr);
+        if (regexpStr[i] === 'k') {
+          const parsed = readNamedReference(regexpStr, i);
           namedReferenceQueue ??= [];
           if ('error' in parsed) {
             namedReferenceQueue.push(parsed);
@@ -540,20 +532,20 @@ export const tokenizer = (regexpStr: string, flags?: string): Root => {
               reference: parsed.result,
               stack: currentStack,
               index: currentStack.length - 1,
-              raw: str.slice(i, parsed.nextIndex),
+              raw: regexpStr.slice(i, parsed.nextIndex),
             });
             i = parsed.nextIndex;
             break;
           }
         }
-        const escaped = readEscapedToken(str, i - 1, false, unicode);
+        const escaped = readEscapedToken(regexpStr, i - 1, false, unicode);
         currentStack.push(escaped.result);
         if (escaped.result.type === types.REFERENCE) {
           referenceQueue.push({
             reference: escaped.result,
             stack: currentStack,
             index: currentStack.length - 1,
-            digits: str.slice(i, escaped.nextIndex),
+            digits: regexpStr.slice(i, escaped.nextIndex),
           });
         }
         i = escaped.nextIndex;
@@ -575,7 +567,7 @@ export const tokenizer = (regexpStr: string, flags?: string): Root => {
       case '[': {
         // Check if this class is 'anti' i.e. [^abc].
         let not;
-        if (str[i] === '^') {
+        if (regexpStr[i] === '^') {
           not = true;
           i++;
         } else {
@@ -583,7 +575,7 @@ export const tokenizer = (regexpStr: string, flags?: string): Root => {
         }
 
         // Get all the characters in class.
-        let classTokens = tokenizeClassAt(str, i, unicode, regexpStr);
+        let classTokens = tokenizeClassAt(regexpStr, i, unicode);
 
         // Advance index past closing ']'.
         i = classTokens[1];
@@ -613,14 +605,14 @@ export const tokenizer = (regexpStr: string, flags?: string): Root => {
         };
 
         // If this is a special kind of group.
-        if (str[i] === '?') {
-          c = str[i + 1];
+        if (regexpStr[i] === '?') {
+          c = regexpStr[i + 1];
           i += 2;
 
           // A lookbehind, `(?<=` or `(?<!`, is handled like the matching lookahead.
-          if (c === '<' && (str[i] === '=' || str[i] === '!')) {
+          if (c === '<' && (regexpStr[i] === '=' || regexpStr[i] === '!')) {
             group.lookBehind = true;
-            c = str[i++];
+            c = regexpStr[i++];
           }
 
           // Match if followed by (or preceded by, for a lookbehind).
@@ -633,7 +625,7 @@ export const tokenizer = (regexpStr: string, flags?: string): Root => {
             group.notFollowedBy = true;
             group.remember = false;
           } else if (c === '<') {
-            const parsedName = readGroupName(str, i, regexpStr);
+            const parsedName = readGroupName(regexpStr, i);
             group.name = parsedName.result;
             i = parsedName.nextIndex;
           } else if (c === ':') {
@@ -713,7 +705,7 @@ export const tokenizer = (regexpStr: string, flags?: string): Root => {
       // This design is chosen because there could be more than
       // one repetition symbols in a regex i.e. `a?+{2,3}`.
       case '{': {
-        const repetition = readRepetition(str, i);
+        const repetition = readRepetition(regexpStr, i);
         if (repetition !== null) {
           const startCol = i;
           i = repetition.nextIndex;
@@ -756,7 +748,7 @@ export const tokenizer = (regexpStr: string, flags?: string): Root => {
 
       // Default is a character that is not `\[](){}?+*^$`.
       default: {
-        const code = unicode ? str.codePointAt(i - 1) : c.charCodeAt(0);
+        const code = unicode ? regexpStr.codePointAt(i - 1) : c.charCodeAt(0);
         if (code > 0xFFFF) {
           i++;
         }

@@ -295,7 +295,7 @@ ret.js will throw errors if given a string with an invalid regular expression. A
 `/\w/`
 
 ```js
-// Similar logic for `\W`, `\d`, `\D`, `\s` and `\S`    
+// Similar logic for `\W`, `\d`, `\D`, `\s` and `\S`
 {
   "type": ret.types.ROOT,
   "stack": [{
@@ -319,7 +319,7 @@ ret.js will throw errors if given a string with an invalid regular expression. A
   "type": ret.types.ROOT,
   "stack": [{
     "type": ret.types.SET,
-    "set": [ 
+    "set": [
       { "type": ret.types.CHAR, "value": 10 },
       { "type": ret.types.CHAR, "value": 13 },
       { "type": ret.types.CHAR, "value": 8232 },
@@ -335,8 +335,8 @@ ret.js will throw errors if given a string with an invalid regular expression. A
 ```js
 {
   "type": ret.types.ROOT,
-  "stack": [{ 
-    "type": ret.types.REPETITION, 
+  "stack": [{
+    "type": ret.types.REPETITION,
     "min": 0,
     "max": Infinity,
     "value": { "type": ret.types.CHAR, "value": 97 }
@@ -349,8 +349,8 @@ ret.js will throw errors if given a string with an invalid regular expression. A
 ```js
 {
   "type": ret.types.ROOT,
-  "stack": [{ 
-    "type": ret.types.REPETITION, 
+  "stack": [{
+    "type": ret.types.REPETITION,
     "min": 1,
     "max": Infinity,
     "value": { "type": ret.types.CHAR, "value": 97 },
@@ -363,8 +363,8 @@ ret.js will throw errors if given a string with an invalid regular expression. A
 ```js
 {
   "type": ret.types.ROOT,
-  "stack": [{ 
-    "type": ret.types.REPETITION, 
+  "stack": [{
+    "type": ret.types.REPETITION,
     "min": 0,
     "max": 1,
     "value": { "type": ret.types.CHAR, "value": 97 }
@@ -377,8 +377,8 @@ ret.js will throw errors if given a string with an invalid regular expression. A
 ```js
 {
   "type": ret.types.ROOT,
-  "stack": [{ 
-    "type": ret.types.REPETITION, 
+  "stack": [{
+    "type": ret.types.REPETITION,
     "min": 3,
     "max": 3,
     "value": { "type": ret.types.CHAR, "value": 97 }
@@ -391,8 +391,8 @@ ret.js will throw errors if given a string with an invalid regular expression. A
 ```js
 {
   "type": ret.types.ROOT,
-  "stack": [{ 
-    "type": ret.types.REPETITION, 
+  "stack": [{
+    "type": ret.types.REPETITION,
     "min": 3,
     "max": 5,
     "value": { "type": ret.types.CHAR, "value": 97 }
@@ -405,8 +405,8 @@ ret.js will throw errors if given a string with an invalid regular expression. A
 ```js
 {
   "type": ret.types.ROOT,
-  "stack": [{ 
-    "type": ret.types.REPETITION, 
+  "stack": [{
+    "type": ret.types.REPETITION,
     "min": 3,
     "max": Infinity,
     "value": { "type": ret.types.CHAR, "value": 97 }
@@ -419,8 +419,8 @@ ret.js will throw errors if given a string with an invalid regular expression. A
 ```js
 {
   "type": ret.types.ROOT,
-  "stack": [{ 
-    "type": ret.types.GROUP, 
+  "stack": [{
+    "type": ret.types.GROUP,
     "stack": [{ "type": ret.types.CHAR, "value": 97 }],
     "remember": true
   }]
@@ -432,8 +432,8 @@ ret.js will throw errors if given a string with an invalid regular expression. A
 ```js
 {
   "type": ret.types.ROOT,
-  "stack": [{ 
-    "type": ret.types.GROUP, 
+  "stack": [{
+    "type": ret.types.GROUP,
     "stack": [{ "type": ret.types.CHAR, "value": 97 }],
     "remember": false
   }]
@@ -445,8 +445,8 @@ ret.js will throw errors if given a string with an invalid regular expression. A
 ```js
 {
   "type": ret.types.ROOT,
-  "stack": [{ 
-    "type": ret.types.GROUP, 
+  "stack": [{
+    "type": ret.types.GROUP,
     "stack": [{ "type": ret.types.CHAR, "value": 97 }],
     "remember": false,
     "followedBy": true
@@ -459,8 +459,8 @@ ret.js will throw errors if given a string with an invalid regular expression. A
 ```js
 {
   "type": ret.types.ROOT,
-  "stack": [{ 
-    "type": ret.types.GROUP, 
+  "stack": [{
+    "type": ret.types.GROUP,
     "stack": [{ "type": ret.types.CHAR, "value": 97 }],
     "remember": false,
     "notFollowedBy": true
@@ -473,8 +473,8 @@ ret.js will throw errors if given a string with an invalid regular expression. A
 ```js
 {
   "type": ret.types.ROOT,
-  "stack": [{ 
-    "type": ret.types.GROUP, 
+  "stack": [{
+    "type": ret.types.GROUP,
     "stack": [{ "type": ret.types.CHAR, "value": 97 }],
     "remember": false,
     "followedBy": true,
@@ -489,8 +489,8 @@ ret.js will throw errors if given a string with an invalid regular expression. A
 {
   "type": ret.types.ROOT,
   "options": [
-    [{ "type": ret.types.CHAR, "value": 97 }], 
-    [{ "type": ret.types.CHAR, "value": 98 }] 
+    [{ "type": ret.types.CHAR, "value": 97 }],
+    [{ "type": ret.types.CHAR, "value": 98 }]
   ]
 }
 ```
@@ -504,8 +504,8 @@ ret.js will throw errors if given a string with an invalid regular expression. A
     "type": ret.types.GROUP,
     "remember": true,
     "options": [
-      [{ "type": ret.types.CHAR, "value": 97 }], 
-      [{ "type": ret.types.CHAR, "value": 98 }] 
+      [{ "type": ret.types.CHAR, "value": 97 }],
+      [{ "type": ret.types.CHAR, "value": 98 }]
     ]
   ]
 }

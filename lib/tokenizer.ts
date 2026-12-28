@@ -101,6 +101,23 @@ const readHex = (str: string, index: number, length: number): MaybeReadResult<nu
   return { result: value, nextIndex: index + length };
 };
 
+// Reads the `{X...}` part of a `\u{X...}` escape: one or more hex digits, at most 0x10FFFF.
+const readCodePoint = (str: string, braceIndex: number): MaybeReadResult<number> => {
+  let value = 0;
+  let nextIndex = braceIndex + 1;
+  let digitVal: number;
+  while ((digitVal = hexValue(str.charCodeAt(nextIndex))) !== -1) {
+    value = (value * 16) + digitVal;
+    nextIndex++;
+  }
+
+  if (nextIndex === braceIndex + 1 || str[nextIndex] !== '}' || value > 0x10FFFF) {
+    return null;
+  }
+
+  return { result: value, nextIndex: nextIndex + 1 };
+};
+
 // Reads a legacy octal escape like JavaScript does: up to three octal digits,
 // as long as the value stays at most `\377` (255). `\400` is `\40` and then `0`.
 // https://tc39.es/ecma262/#prod-annexB-LegacyOctalEscapeSequence
@@ -312,12 +329,13 @@ const readRepetition = (str: string, index: number): MaybeReadResult<RepetitionB
   return { result: { min: min.result, max: max.result }, nextIndex: max.nextIndex + 1 };
 };
 
-// Group names accept literal characters and `\uXXXX` escapes (including `\u003E` for `>`).
+// Group names accept literal characters, and `\uXXXX` and `\u{X...}` escapes (including `\u003E` for `>`),
+// with or without the `u` flag.
 const readGroupNameChar = (str: string, index: number): ReadResult<string> => {
   if (str[index] === '\\' && str[index + 1] === 'u') {
-    const hex = readHex(str, index + 2, 4);
-    if (hex) {
-      return { result: String.fromCharCode(hex.result), nextIndex: hex.nextIndex };
+    const codePoint = str[index + 2] === '{' ? readCodePoint(str, index + 2) : readHex(str, index + 2, 4);
+    if (codePoint) {
+      return { result: String.fromCodePoint(codePoint.result), nextIndex: codePoint.nextIndex };
     }
   }
   return { result: str[index], nextIndex: index + 1 };

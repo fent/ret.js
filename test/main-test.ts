@@ -434,6 +434,26 @@ describe('Regexp Tokenizer', () => {
         const t = ret('(?<n\\u003E>a)');
         assert.deepStrictEqual(t.stack, [{ type: types.GROUP, remember: true, name: 'n', stack: charStr('>a') }]);
       });
+      it('Decodes code point escapes with or without the u flag', () => {
+        for (const flags of ['', 'u']) {
+          for (const name of ['\\u{61}bc', 'a\\u{62}c', '\\u{000061}\\u0062\\u{63}']) {
+            const t = ret(`(?<${name}>d)\\k<${name}>`, flags);
+            assert.deepStrictEqual(t.stack, [
+              { type: types.GROUP, remember: true, name: 'abc', stack: [char('d')] },
+              { type: types.REFERENCE, value: 1, name: 'abc' },
+            ]);
+          }
+        }
+      });
+      it('Still reads \\u{...} outside of a name as a repeated u without the u flag', () => {
+        const t = ret('(?<\\u{61}>\\u{61})');
+        assert.deepStrictEqual(t.stack, [{
+          type: types.GROUP,
+          remember: true,
+          name: 'a',
+          stack: [{ type: types.REPETITION, min: 61, max: 61, value: char('u') }],
+        }]);
+      });
     });
 
     describe('with an escaped character in the body', () => {

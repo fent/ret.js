@@ -608,6 +608,20 @@ describe('Regexp Reconstruction', () => {
           assert.deepStrictEqual(res, '0-\\]');
         });
       });
+      describe('Reconstructs a closing bracket outside of a set', () => {
+        for (const flags of ['u', 'v']) {
+          it(`Escapes it with the ${flags} flag`, () => {
+            for (const regexp of ['\\]', 'a\\]+|(?:b\\])', '(?<=\\])[\\]]']) {
+              const result = reconstruct(ret(regexp, flags));
+              assert.deepStrictEqual(result, regexp);
+              assert.doesNotThrow(() => new RegExp(result, flags));
+            }
+          });
+        }
+        it('Does not escape it without them', () => {
+          assert.deepStrictEqual(reconstruct(ret('a\\]', 'i')), 'a]');
+        });
+      });
       describe('Reconstructs astral Unicode characters and ranges', () => {
         it('Preserves supplementary code points', () => {
           assert.deepStrictEqual(reconstruct(ret('😀+[😀-🙏]', 'u')), '😀+[😀-🙏]');

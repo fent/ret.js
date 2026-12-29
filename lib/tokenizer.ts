@@ -466,6 +466,9 @@ export const tokenizer = (regexpStr: string, flags?: string): Root => {
     if (currentStack.length === 0) {
       throw repeatError(col);
     }
+    if (min > max) {
+      throw columnError(regexpStr, 'Numbers out of order in quantifier', col - 1);
+    }
 
     currentStack.push({
       type: types.REPETITION,

@@ -215,6 +215,7 @@ ret.js will throw errors if given a string with an invalid regular expression. A
 * Unterminated group. A group was not closed. Example: `/(1(23)4/`
 * Unterminated character class. A custom character set was not closed. Example: `/[abc/`
 * Range out of order in character class. A range inside `[...]` has a start character code greater than its end character code. Example: `/[z-a]/`
+* Numbers out of order in quantifier. A `{n,m}` quantifier has a minimum greater than its maximum. Example: `/a{3,1}/`
 
 # Regular Expression Syntax
 

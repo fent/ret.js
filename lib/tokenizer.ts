@@ -12,8 +12,8 @@ import {
 } from './types';
 import * as sets from './sets';
 
-type ReferenceQueue = { reference: Reference, stack: Token[], index: number, digits: string }[];
-type NamedReferenceEntry =
+type ReferenceEntry =
+  | { reference: Reference, stack: Token[], index: number, digits: string }
   | { reference: Reference, stack: Token[], index: number, raw: string }
   | { error: SyntaxError };
 type ReadResult<T> = { result: T, nextIndex: number };
@@ -454,8 +454,7 @@ export const tokenizer = (regexpStr: string, flags?: string): Root => {
   let dotAllStack: boolean[] = [];
   const unicode = !!flags && (flags.includes('u') || flags.includes('v'));
 
-  let referenceQueue: ReferenceQueue = [];
-  let namedReferenceQueue: NamedReferenceEntry[] | null = null;
+  const referenceQueue: ReferenceEntry[] = [];
   let hasNamedGroup = false;
   let groupCount = 0;
 
@@ -523,12 +522,11 @@ export const tokenizer = (regexpStr: string, flags?: string): Root => {
         }
         if (regexpStr[i] === 'k') {
           const parsed = readNamedReference(regexpStr, i);
-          namedReferenceQueue ??= [];
           if ('error' in parsed) {
-            namedReferenceQueue.push(parsed);
+            referenceQueue.push(parsed);
           } else {
             currentStack.push(parsed.result);
-            namedReferenceQueue.push({
+            referenceQueue.push({
               reference: parsed.result,
               stack: currentStack,
               index: currentStack.length - 1,
@@ -765,9 +763,9 @@ export const tokenizer = (regexpStr: string, flags?: string): Root => {
     throw regexpError(regexpStr, 'Unterminated group');
   }
 
-  updateReferences(referenceQueue, groupCount);
-  if (namedReferenceQueue) {
-    updateNamedReferences(namedReferenceQueue, hasNamedGroup ? start : null, regexpStr);
+  updateReferences(referenceQueue, groupCount, hasNamedGroup);
+  if (hasNamedGroup) {
+    updateNamedReferences(referenceQueue, start, regexpStr);
   }
 
   return start;
@@ -817,30 +815,25 @@ const replaceWithChars = (refToken: Reference, stack: Token[], index: number, va
 };
 
 function updateNamedReferences(
-  namedReferenceQueue: NamedReferenceEntry[],
-  root: Root | null,
+  referenceQueue: ReferenceEntry[],
+  root: Root,
   regexpStr: string,
 ) {
-  if (root) {
-    const namedGroups = new Map<string, number>();
-    collectNamedGroups(root, namedGroups);
-    for (const elem of namedReferenceQueue) {
-      if ('error' in elem) {
-        throw elem.error;
-      }
-      const groupIndex = namedGroups.get(elem.reference.name);
-      if (!groupIndex) {
-        throw regexpError(regexpStr, 'Invalid named capture referenced');
-      }
-      elem.reference.value = groupIndex;
+  let namedGroups: Map<string, number> | undefined;
+  for (const elem of referenceQueue) {
+    if ('digits' in elem) continue;
+    if (!namedGroups) {
+      namedGroups = new Map<string, number>();
+      collectNamedGroups(root, namedGroups);
     }
-    return;
-  }
-
-  // Without any named capturing groups in the pattern, `\k` is a literal `k` in non-`u`/`v` JS regexes.
-  for (const elem of namedReferenceQueue.reverse()) {
-    if ('error' in elem) continue;
-    replaceWithChars(elem.reference, elem.stack, elem.index, Array.from(elem.raw, ch => ch.charCodeAt(0)));
+    if ('error' in elem) {
+      throw elem.error;
+    }
+    const groupIndex = namedGroups.get(elem.reference.name);
+    if (!groupIndex) {
+      throw regexpError(regexpStr, 'Invalid named capture referenced');
+    }
+    elem.reference.value = groupIndex;
   }
 }
 
@@ -850,12 +843,17 @@ function updateNamedReferences(
  * See: https://github.com/fent/ret.js/pull/39#issuecomment-1006475703
  * See: https://github.com/fent/ret.js/issues/38
  */
-function updateReferences(referenceQueue: ReferenceQueue, groupCount: number) {
-  // Note: We go through the queue in reverse order so
-  // that index we use is correct even if we have to add
-  // multiple tokens to one stack
-  for (const elem of referenceQueue.reverse()) {
-    if (groupCount < elem.reference.value) {
+function updateReferences(referenceQueue: ReferenceEntry[], groupCount: number, hasNamedGroup: boolean) {
+  // Walk backward so expanding either kind of reference leaves earlier indexes intact.
+  for (let i = referenceQueue.length - 1; i >= 0; i--) {
+    const elem = referenceQueue[i];
+    if ('error' in elem) continue;
+    if ('raw' in elem) {
+      // Without named groups, \k is a literal k in non-u/v regexes.
+      if (!hasNamedGroup) {
+        replaceWithChars(elem.reference, elem.stack, elem.index, Array.from(elem.raw, ch => ch.charCodeAt(0)));
+      }
+    } else if (groupCount < elem.reference.value) {
       // If there is nothing to reference then turn this into char tokens:
       // an octal escape of up to three digits, or a lone `8` or `9`,
       // followed by the rest of the digits as plain chars.

@@ -818,6 +818,28 @@ describe('Regexp Tokenizer', () => {
         ],
       });
     });
+
+    it('Expands numeric escapes and literal \\k in either order', () => {
+      assert.deepStrictEqual(ret('\\81\\k<n>'), {
+        type: types.ROOT,
+        stack: [char('8'), char('1'), char('k'), char('<'), char('n'), char('>')],
+      });
+      assert.deepStrictEqual(ret('\\k<n>\\81'), {
+        type: types.ROOT,
+        stack: [char('k'), char('<'), char('n'), char('>'), char('8'), char('1')],
+      });
+    });
+
+    it('Applies the quantifier to the last character of a literal \\k reference', () => {
+      assert.deepStrictEqual(ret('\\81\\k<n>+\\92'), {
+        type: types.ROOT,
+        stack: [
+          char('8'), char('1'), char('k'), char('<'), char('n'),
+          { type: types.REPETITION, min: 1, max: Infinity, value: char('>') },
+          char('9'), char('2'),
+        ],
+      });
+    });
   });
 
   describe('NOT Reference to a lookbehind', () => {

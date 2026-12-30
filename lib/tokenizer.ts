@@ -8,7 +8,8 @@ import {
   Position,
   Repetition,
   SetTokens,
-  Set as SetToken,
+  Set,
+  UnicodeProperty,
 } from './types';
 import * as sets from './sets';
 
@@ -18,8 +19,8 @@ type ReferenceEntry =
   | { error: SyntaxError };
 type ReadResult<T> = { result: T, nextIndex: number };
 type MaybeReadResult<T> = ReadResult<T> | null;
-type EscapedToken = Char | Position | Reference | SetToken;
-type ClassToken = Char | SetToken;
+type ClassToken = Char | Set | UnicodeProperty;
+type EscapedToken = ClassToken | Position | Reference;
 type RepetitionBounds = { min: number, max: number };
 
 /**
@@ -204,7 +205,7 @@ const readEscapedChar = (
   }
 };
 
-const readSet = (escapedType: string): SetToken | null => {
+const readSet = (escapedType: string): Set | null => {
   switch (escapedType) {
     case 'w':
       return sets.words();
@@ -223,6 +224,19 @@ const readSet = (escapedType: string): SetToken | null => {
   }
 };
 
+const readUnicodeProperty = (str: string, slashIndex: number): ReadResult<UnicodeProperty> => {
+  const start = slashIndex + 2;
+  const end = str.indexOf('}', start + 1);
+  const value = str.slice(start + 1, end);
+  if (str[start] !== '{' || end === -1 || !/^(?:[A-Za-z_]+=)?[A-Za-z0-9_]+$/.test(value)) {
+    throw columnError(str, 'Invalid property name', slashIndex);
+  }
+  return {
+    result: { type: types.UNICODE_PROPERTY, value, not: str[slashIndex + 1] === 'P' },
+    nextIndex: end + 1,
+  };
+};
+
 function readEscapedToken(str: string, slashIndex: number, inClass: true, unicode: boolean): ReadResult<ClassToken>;
 function readEscapedToken(str: string, slashIndex: number, inClass: false, unicode: boolean): ReadResult<EscapedToken>;
 function readEscapedToken(
@@ -235,6 +249,10 @@ function readEscapedToken(
   const setToken = readSet(escapedType);
   if (setToken) {
     return { result: setToken, nextIndex: slashIndex + 2 };
+  }
+
+  if (unicode && (escapedType === 'p' || escapedType === 'P')) {
+    return readUnicodeProperty(str, slashIndex);
   }
 
   if (inClass) {
@@ -316,7 +334,7 @@ const tokenizeClassAt = (str: string, index: number, unicode: boolean): [SetToke
       first.nextIndex + 1 < str.length &&
       str[first.nextIndex + 1] !== ']'
     ) {
-      // Only char-to-char pairs become ranges; predefined sets keep the dash literal.
+      // Only char-to-char pairs become ranges; class escapes keep the dash literal.
       // Either way the second atom is used up, so in `[\d-a-z]` the `a` cannot start a range.
       const second = readClassToken(str, first.nextIndex + 1, unicode);
       if (first.result.type === types.CHAR && second.result.type === types.CHAR) {

@@ -145,7 +145,7 @@ The properties correspond to the `i`, `m`, and `s` flags. A value of `true` enab
 
 ### SET
 
-Contains a key `set` specifying what tokens are allowed and a key `not` specifying if the set should be negated. A set can contain other sets, ranges, and characters. Predefined shorthand sets also include a `source` property (`'.'`, `'\\w'`, `'\\W'`, `'\\d'`, `'\\D'`, `'\\s'`, or `'\\S'`) indicating what token they originated from. For `.`, when `s` (`dotAll`) is active via `flags` or an inline `(?s:...)` modifier group, `set` is `[]` with `not: true` (matching any character including line terminators) instead of excluding `\n`, `\r`, `\u2028`, and `\u2029`.
+Contains a key `set` specifying what tokens are allowed and a key `not` specifying if the set should be negated. A set can contain other sets, ranges, characters, and Unicode property escapes. Predefined shorthand sets also include a `source` property (`'.'`, `'\\w'`, `'\\W'`, `'\\d'`, `'\\D'`, `'\\s'`, or `'\\S'`) indicating what token they originated from. For `.`, when `s` (`dotAll`) is active via `flags` or an inline `(?s:...)` modifier group, `set` is `[]` with `not: true` (matching any character including line terminators) instead of excluding `\n`, `\r`, `\u2028`, and `\u2029`.
 
 ```js
 {
@@ -205,6 +205,19 @@ Represents a single character token. `value` is the character code. This might s
 }
 ```
 
+### UNICODE_PROPERTY
+
+Represents a [Unicode property escape](https://github.com/tc39/proposal-regexp-unicode-property-escapes) inside or outside a character class when the `u` or `v` flag is set. `value` is the text inside the braces as written, and `not` is `true` for `\P{...}` and `false` for `\p{...}`. ret.js checks the escape syntax only; property names and values are not checked against the Unicode tables.
+
+```js
+// \p{Script=Greek}
+{
+  "type": ret.types.UNICODE_PROPERTY,
+  "value": "Script=Greek",
+  "not": false,
+}
+```
+
 ## Errors
 
 ret.js will throw errors if given a string with an invalid regular expression. All possible errors are
@@ -216,6 +229,7 @@ ret.js will throw errors if given a string with an invalid regular expression. A
 * Unterminated character class. A custom character set was not closed. Example: `/[abc/`
 * Range out of order in character class. A range inside `[...]` has a start character code greater than its end character code. Example: `/[z-a]/`
 * Numbers out of order in quantifier. A `{n,m}` quantifier has a minimum greater than its maximum. Example: `/a{3,1}/`
+* Invalid property name. In `u` or `v` mode, `\p` and `\P` require a brace-enclosed property value or `Name=Value` pair. Example: `/\p{Script=}/u`
 
 # Regular Expression Syntax
 
@@ -223,10 +237,9 @@ ret.js will throw errors if given a string with an invalid regular expression. A
 
 ### Partial support
 * Named capturing groups `(?<name>...)`: ASCII identifier names only (non-ASCII Unicode names are rejected).
-* Flags: `u`/`v` mode supports `\u{...}` code-point escapes and surrogate pairs, but strict escape validation and `v`-mode set operations are not implemented yet.
+* Flags: `u`/`v` mode supports `\u{...}` code-point escapes, surrogate pairs, and Unicode property escapes, but strict escape validation and `v`-mode set operations are not implemented yet.
 
 ### Not supported yet
-* `\p{...}` and `\P{...}`: [Unicode property escapes](https://github.com/tc39/proposal-regexp-unicode-property-escapes)
 * `v`-mode character class set operations (e.g. `[[a-z]--[aeiou]]`)
 
 # Examples

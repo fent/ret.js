@@ -1,12 +1,24 @@
 import { types, Root, Token, Tokens, Group, Range } from './types';
 import { writeSetTokens, setChar } from './write-set-tokens';
 
-const reduceStack = (stack: Token[], unicode: boolean): string =>
-  stack.map(token => writeToken(token, unicode)).join('');
+const reduceStack = (stack: Token[], unicode: boolean): string => {
+  let str = '';
+  for (let i = 0; i < stack.length; i++) {
+    str += writeToken(stack[i], unicode);
+  }
+  return str;
+};
 
 const createAlternate = (token: Root | Group, unicode: boolean): string => {
   if ('options' in token) {
-    return token.options.map(stack => reduceStack(stack, unicode)).join('|');
+    let str = '';
+    for (let i = 0; i < token.options.length; i++) {
+      if (i > 0) {
+        str += '|';
+      }
+      str += reduceStack(token.options[i], unicode);
+    }
+    return str;
   } else if ('stack' in token) {
     return reduceStack(token.stack, unicode);
   } else {
@@ -89,4 +101,4 @@ const writeToken = (token: Tokens | Range, unicode: boolean): string => {
 
 /** Reconstructs a regular expression string from a token. */
 export const reconstruct = (token: Tokens | Range): string =>
-  writeToken(token, token.type === types.ROOT && /[uv]/.test(token.flags ?? ''));
+  writeToken(token, token.type === types.ROOT && !!token.flags && /[uv]/.test(token.flags));

@@ -630,3 +630,12 @@ describe('Regexp Reconstruction', () => {
     });
   });
 });
+
+describe('character class in v mode', () => {
+  it('keeps the escapes that are required there', () => {
+    for (const src of ['[\\(\\)]', '[\\{\\}]', '[\\/\\|]', '[^\\(-\\)]', '(a|[\\(])+']) {
+      assert.strictEqual(reconstruct(ret(src, 'v')), src);
+    }
+    assert.strictEqual(reconstruct(ret('[\\(]', 'u')), '[(]');
+  });
+});

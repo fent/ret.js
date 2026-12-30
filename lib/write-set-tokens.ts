@@ -5,9 +5,14 @@ import { SetLookup } from './types/set-lookup';
 /**
  * Takes character code and returns character to be displayed in a set
  * @param charCode Character code of set element
+ * @param vMode Whether the regex has the `v` flag
  * @returns The string for the sets character
  */
-export function setChar(charCode: number): string {
+export function setChar(charCode: number, vMode = false): string {
+  // With the `v` flag these are syntax errors in a class unless escaped
+  if (vMode && '(){}/|'.includes(String.fromCodePoint(charCode))) {
+    return `\\${String.fromCodePoint(charCode)}`;
+  }
   return charCode === 94 ? '\\^' :
     charCode === 92 ? '\\\\' :
       charCode === 93 ? '\\]' :
@@ -46,9 +51,10 @@ function isSameSet(set: SetTokens, { lookup, len }: SetLookup): boolean {
  * Writes the tokens for a set
  * @param set The set to display
  * @param isNested Whether the token is nested inside another set token
+ * @param vMode Whether the regex has the `v` flag
  * @returns The tokens for the set
  */
-export function writeSetTokens(set: Set, isNested = false): string {
+export function writeSetTokens(set: Set, isNested = false, vMode = false): string {
   if (set.source) {
     return set.source;
   }
@@ -68,7 +74,7 @@ export function writeSetTokens(set: Set, isNested = false): string {
   let tokenString = '';
   for (let i = 0; i < set.set.length; i++) {
     const subset = set.set[i];
-    tokenString += writeSetToken(subset);
+    tokenString += writeSetToken(subset, vMode);
   }
   const contents = `${set.not ? '^' : ''}${tokenString}`;
   return isNested ? contents : `[${contents}]`;
@@ -79,11 +85,11 @@ export function writeSetTokens(set: Set, isNested = false): string {
  * @param set The set token to display
  * @returns The token as a string
  */
-function writeSetToken(set: Range | Char | Set): string {
+function writeSetToken(set: Range | Char | Set, vMode: boolean): string {
   if (set.type === types.CHAR) {
-    return setChar(set.value);
+    return setChar(set.value, vMode);
   } else if (set.type === types.RANGE) {
-    return `${setChar(set.from)}-${setChar(set.to)}`;
+    return `${setChar(set.from, vMode)}-${setChar(set.to, vMode)}`;
   }
-  return writeSetTokens(set, true);
+  return writeSetTokens(set, true, vMode);
 }

@@ -229,7 +229,7 @@ ret.js will throw errors if given a string with an invalid regular expression. A
 * Unterminated character class. A custom character set was not closed. Example: `/[abc/`
 * Range out of order in character class. A range inside `[...]` has a start character code greater than its end character code. Example: `/[z-a]/`
 * Numbers out of order in quantifier. A `{n,m}` quantifier has a minimum greater than its maximum. Example: `/a{3,1}/`
-* Invalid Unicode property escape. In `u` or `v` mode, `\p` and `\P` require a brace-enclosed property value or `Name=Value` pair. Example: `/\p{Script=}/u`
+* Invalid property name. In `u` or `v` mode, `\p` and `\P` require a brace-enclosed property value or `Name=Value` pair. Example: `/\p{Script=}/u`
 
 # Regular Expression Syntax
 

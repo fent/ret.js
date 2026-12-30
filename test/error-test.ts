@@ -164,7 +164,7 @@ describe('Regexp Tokenizer Errors', () => {
         it(`Rejects ${JSON.stringify(pattern)} with ${flags}`, () => {
           assert.throws(() => new RegExp(pattern, flags), SyntaxError);
           assert.throws(() => ret(pattern, flags), SyntaxError);
-          testThrow(pattern, `Invalid Unicode property escape at column ${column}`, flags);
+          testThrow(pattern, `Invalid property name at column ${column}`, flags);
         });
       }
     }

@@ -229,7 +229,7 @@ const readUnicodeProperty = (str: string, slashIndex: number): ReadResult<Unicod
   const end = str.indexOf('}', start + 1);
   const value = str.slice(start + 1, end);
   if (str[start] !== '{' || end === -1 || !/^(?:[A-Za-z_]+=)?[A-Za-z0-9_]+$/.test(value)) {
-    throw columnError(str, 'Invalid Unicode property escape', slashIndex);
+    throw columnError(str, 'Invalid property name', slashIndex);
   }
   return {
     result: { type: types.UNICODE_PROPERTY, value, not: str[slashIndex + 1] === 'P' },

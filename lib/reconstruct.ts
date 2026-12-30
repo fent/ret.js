@@ -1,7 +1,14 @@
 import { types, Root, Token, Tokens, Group, Range } from './types';
 import { writeSetTokens, setChar } from './write-set-tokens';
 
-const reduceStack = (stack: Token[]): string => stack.map(reconstruct).join('');
+const reduceStack = (stack: Token[]): string => stack.map((token, i) => {
+  const str = reconstruct(token);
+  // A digit right after a reference would be read as part of its number,
+  // so `\1` and then `0` is written as `\1\x30` instead of `\10`.
+  return i > 0 && stack[i - 1].type === types.REFERENCE && /^\d/.test(str) ?
+    `\\x${str.charCodeAt(0).toString(16)}${str.slice(1)}` :
+    str;
+}).join('');
 
 const createAlternate = (token: Root | Group): string => {
   if ('options' in token) {

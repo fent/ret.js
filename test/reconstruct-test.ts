@@ -4,6 +4,32 @@ import { reconstruct as recon } from '../lib/reconstruct';
 
 const reconstruct = (token: any) => recon(token);
 
+describe('Reconstructing Unicode property escapes', () => {
+  const patterns = [
+    '\\p{L}',
+    '\\P{Script=Greek}',
+    '(\\p{sc=Grek}{2})',
+    '[\\p{L}]',
+    '[^\\P{Script=Greek}]',
+    '[a\\-\\p{L}\\-z]',
+  ];
+
+  for (const flags of ['u', 'v']) {
+    for (const pattern of patterns) {
+      it(`Round trips ${pattern} with ${flags}`, () => {
+        assert.doesNotThrow(() => new RegExp(pattern, flags));
+        assert.strictEqual(recon(ret(pattern, flags)), pattern);
+      });
+    }
+  }
+
+  it('Round trips a v-mode property of strings', () => {
+    const pattern = '\\p{RGI_Emoji}';
+    assert.doesNotThrow(() => new RegExp(pattern, 'v'));
+    assert.strictEqual(recon(ret(pattern, 'v')), pattern);
+  });
+});
+
 const similarToWhitespaceSet = [
   { type: types.CHAR, value: 9 },
   { type: types.CHAR, value: 10 },

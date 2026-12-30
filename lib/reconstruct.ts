@@ -34,6 +34,8 @@ export const reconstruct = (token: Tokens | Range): string => {
       return token.name ? `\\k<${token.name}>` : `\\${token.value}`;
     case types.SET:
       return writeSetTokens(token);
+    case types.UNICODE_PROPERTY:
+      return `\\${token.not ? 'P' : 'p'}{${token.value}}`;
     case types.GROUP: {
       let modifier = '';
       if (token.modifier) {

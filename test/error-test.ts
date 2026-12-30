@@ -144,6 +144,32 @@ describe('Regexp Tokenizer Errors', () => {
     testThrow('{3,1}', 'Nothing to repeat at column 0');
   });
 
+  describe('Invalid Unicode property escapes', () => {
+    const cases: [string, number][] = [
+      ['\\p', 0],
+      ['x\\Pfoo}', 1],
+      ['[\\P{}]', 1],
+      ['\\p{L', 0],
+      ['[\\P{Script=Greek]', 1],
+      ['\\p{Script=}', 0],
+      ['\\P{=Greek}', 0],
+      ['\\p{Script2=Greek}', 0],
+      ['\\P{Script=Greek=Latin}', 0],
+      ['\\p{Script=Old-Italic}', 0],
+      ['\\P{L\n}', 0],
+    ];
+
+    for (const flags of ['u', 'v']) {
+      for (const [pattern, column] of cases) {
+        it(`Rejects ${JSON.stringify(pattern)} with ${flags}`, () => {
+          assert.throws(() => new RegExp(pattern, flags), SyntaxError);
+          assert.throws(() => ret(pattern, flags), SyntaxError);
+          testThrow(pattern, `Invalid Unicode property escape at column ${column}`, flags);
+        });
+      }
+    }
+  });
+
   it('Invalid Unicode code-point escapes in u/v mode', () => {
     testThrow('\\u{}', 'Invalid Unicode escape at column 0', 'u');
     testThrow('\\u{', 'Invalid Unicode escape at column 0', 'u');

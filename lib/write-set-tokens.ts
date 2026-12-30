@@ -1,4 +1,4 @@
-import { types, Set, Range, Char, SetTokens } from './types';
+import { types, Set, SetToken, SetTokens } from './types';
 import * as sets from './sets-lookup';
 import { SetLookup } from './types/set-lookup';
 
@@ -29,7 +29,7 @@ function isSameSet(set: SetTokens, { lookup, len }: SetLookup): boolean {
   }
   const map = lookup();
   for (const elem of set) {
-    if (elem.type === types.SET) {
+    if (elem.type === types.SET || elem.type === types.UNICODE_PROPERTY) {
       return false;
     }
     const key = elem.type === types.CHAR ? elem.value : `${elem.from}-${elem.to}`;
@@ -79,11 +79,13 @@ export function writeSetTokens(set: Set, isNested = false): string {
  * @param set The set token to display
  * @returns The token as a string
  */
-function writeSetToken(set: Range | Char | Set): string {
+function writeSetToken(set: SetToken): string {
   if (set.type === types.CHAR) {
     return setChar(set.value);
   } else if (set.type === types.RANGE) {
     return `${setChar(set.from)}-${setChar(set.to)}`;
+  } else if (set.type === types.UNICODE_PROPERTY) {
+    return `\\${set.not ? 'P' : 'p'}{${set.value}}`;
   }
   return writeSetTokens(set, true);
 }

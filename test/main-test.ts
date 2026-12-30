@@ -59,6 +59,93 @@ describe('Regexp Tokenizer', () => {
     });
   });
 
+  describe('Unicode property escapes', () => {
+    const letter = { type: types.UNICODE_PROPERTY, value: 'L', not: false };
+    const notGreek = { type: types.UNICODE_PROPERTY, value: 'Script=Greek', not: true };
+
+    for (const flags of ['u', 'v']) {
+      it(`Tokenizes a property escape and its negation with ${flags}`, () => {
+        const pattern = '\\p{L}\\P{Script=Greek}';
+        assert.doesNotThrow(() => new RegExp(pattern, flags));
+        assert.deepStrictEqual(ret(pattern, flags), {
+          type: types.ROOT,
+          flags,
+          stack: [letter, notGreek],
+        });
+      });
+
+      it(`Tokenizes property escapes in a negated class with ${flags}`, () => {
+        const pattern = '[^\\p{L}\\P{Script=Greek}]';
+        assert.doesNotThrow(() => new RegExp(pattern, flags));
+        assert.deepStrictEqual(ret(pattern, flags), {
+          type: types.ROOT,
+          flags,
+          stack: [{ type: types.SET, not: true, set: [letter, notGreek] }],
+        });
+      });
+    }
+
+    it('Keeps a dash literal next to a property escape, like a predefined class escape', () => {
+      const pattern = '[a-\\p{L}-z]';
+      // JavaScript rejects an unescaped dash used this way in Unicode mode.
+      assert.throws(() => new RegExp(pattern, 'u'), SyntaxError);
+      assert.deepStrictEqual(ret(pattern, 'u'), {
+        type: types.ROOT,
+        flags: 'u',
+        stack: [{ type: types.SET, not: false, set: [char('a'), char('-'), letter, char('-'), char('z')] }],
+      });
+      const beforeDash = '[\\p{L}-a-z]';
+      assert.throws(() => new RegExp(beforeDash, 'v'), SyntaxError);
+      assert.deepStrictEqual(ret(beforeDash, 'v'), {
+        type: types.ROOT,
+        flags: 'v',
+        stack: [{ type: types.SET, not: false, set: [letter, ...charStr('-a-z')] }],
+      });
+    });
+
+    it('Groups and repeats a property escape like any other atom', () => {
+      const pattern = '(\\p{L}{2})';
+      assert.doesNotThrow(() => new RegExp(pattern, 'u'));
+      assert.deepStrictEqual(ret(pattern, 'u'), {
+        type: types.ROOT,
+        flags: 'u',
+        stack: [{
+          type: types.GROUP,
+          remember: true,
+          stack: [{ type: types.REPETITION, min: 2, max: 2, value: letter }],
+        }],
+      });
+    });
+
+    it('Preserves legacy identity escapes without u or v', () => {
+      const pattern = '\\p{L}\\P{2}';
+      assert.doesNotThrow(() => new RegExp(pattern));
+      assert.deepStrictEqual(ret(pattern), {
+        type: types.ROOT,
+        stack: [...charStr('p{L}'), { type: types.REPETITION, min: 2, max: 2, value: char('P') }],
+      });
+      const pRepeat = '\\p{2}';
+      assert.doesNotThrow(() => new RegExp(pRepeat, 'i'));
+      assert.deepStrictEqual(ret(pRepeat, 'i'), {
+        type: types.ROOT,
+        flags: 'i',
+        stack: [{ type: types.REPETITION, min: 2, max: 2, value: char('p') }],
+      });
+    });
+
+    it('Supports v-mode properties of strings and repeated property lookups', () => {
+      assert.deepStrictEqual(ret('\\p{RGI_Emoji}\\p{L}\\p{L}', 'v'), {
+        type: types.ROOT,
+        flags: 'v',
+        stack: [
+          { type: types.UNICODE_PROPERTY, value: 'RGI_Emoji', not: false },
+          letter,
+          letter,
+        ],
+      });
+    });
+  });
+
   describe('Predefined sets', () => {
     const t = ret('\\w\\W\\d\\D\\s\\S.');
 

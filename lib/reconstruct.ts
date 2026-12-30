@@ -47,6 +47,8 @@ const writeToken = (token: Tokens | Range, unicodeMode: UnicodeMode): string => 
       return token.name ? `\\k<${token.name}>` : `\\${token.value}`;
     case types.SET:
       return writeSetTokens(token, false, unicodeMode);
+    case types.UNICODE_PROPERTY:
+      return `\\${token.not ? 'P' : 'p'}{${token.value}}`;
     case types.GROUP: {
       let modifier = '';
       if (token.modifier) {

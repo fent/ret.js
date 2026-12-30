@@ -41,6 +41,11 @@ const CASES = [
     name: 'backrefs',
     pattern: '<(\\w+)>(?:[^<]|<(?!\\/\\1>))*<\\/\\1>',
   },
+  {
+    name: 'unicode',
+    pattern: '^[\\p{Letter}\\P{Script=Greek}😀-🙏]+\\u{1F600}$',
+    flags: 'u',
+  },
 ];
 
 // In CodSpeed simulation mode each task runs once under Valgrind, so batch fast
@@ -53,7 +58,7 @@ const geoMean = (values) =>
 const runBench = async (targetDir, useCodSpeed) => {
   const tokenizer = require(path.resolve(targetDir));
   const { reconstruct } = tokenizer;
-  const parsed = CASES.map((c) => ({ ...c, tokens: tokenizer(c.pattern) }));
+  const parsed = CASES.map((c) => ({ ...c, tokens: tokenizer(c.pattern, c.flags) }));
 
   const bench = useCodSpeed
     ? withCodSpeed(new Bench())
@@ -67,7 +72,7 @@ const runBench = async (targetDir, useCodSpeed) => {
       : fn;
 
   for (const item of parsed) {
-    bench.add(`tokenizer: ${item.name}`, wrap(() => tokenizer(item.pattern)));
+    bench.add(`tokenizer: ${item.name}`, wrap(() => tokenizer(item.pattern, item.flags)));
   }
   for (const item of parsed) {
     bench.add(`reconstruct: ${item.name}`, wrap(() => reconstruct(item.tokens)));
@@ -75,7 +80,7 @@ const runBench = async (targetDir, useCodSpeed) => {
   for (const item of parsed) {
     bench.add(
       `roundtrip: ${item.name}`,
-      wrap(() => reconstruct(tokenizer(item.pattern))),
+      wrap(() => reconstruct(tokenizer(item.pattern, item.flags))),
     );
   }
 

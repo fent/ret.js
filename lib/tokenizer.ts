@@ -8,7 +8,8 @@ import {
   Position,
   Repetition,
   SetTokens,
-  Set as SetToken,
+  Set,
+  UnicodeProperty,
 } from './types';
 import * as sets from './sets';
 
@@ -18,8 +19,9 @@ type ReferenceEntry =
   | { error: SyntaxError };
 type ReadResult<T> = { result: T, nextIndex: number };
 type MaybeReadResult<T> = ReadResult<T> | null;
-type EscapedToken = Char | Position | Reference | SetToken;
-type ClassToken = Char | SetToken;
+type ClassToken = Char | Set | UnicodeProperty;
+type EscapedToken = ClassToken | Position | Reference;
+type UnicodeMode = '' | 'u' | 'v';
 type RepetitionBounds = { min: number, max: number };
 
 /**
@@ -31,6 +33,9 @@ const captureGroupFirstChar = /^[a-zA-Z_$]$/i;
  * Valid characters for capture group names.
  */
 const captureGroupChars = /^[a-zA-Z0-9_$]$/i;
+
+const unicodePropertyFormat = /^(?:[A-Za-z_]+=)?[A-Za-z0-9_]+$/;
+const unicodePropertyCache = new Map<string, boolean>();
 
 const modifierProperties = {
   i: 'ignoreCase',
@@ -145,7 +150,7 @@ const isLowSurrogate = (code: number): boolean => code >= 0xDC00 && code <= 0xDF
 const readEscapedChar = (
   str: string,
   slashIndex: number,
-  unicode: boolean,
+  unicodeMode: UnicodeMode,
 ): MaybeReadResult<number> => {
   // Octal escapes like `\0`, `\033`, or `\12` inside a class.
   if (isOctalCode(str.charCodeAt(slashIndex + 1))) {
@@ -154,7 +159,7 @@ const readEscapedChar = (
 
   switch (str[slashIndex + 1]) {
     case 'u': {
-      if (unicode && str[slashIndex + 2] === '{') {
+      if (unicodeMode && str[slashIndex + 2] === '{') {
         const codePoint = readCodePoint(str, slashIndex + 2);
         if (!codePoint) {
           throw columnError(str, 'Invalid Unicode escape', slashIndex);
@@ -163,7 +168,7 @@ const readEscapedChar = (
       }
       const hex = readHex(str, slashIndex + 2, 4);
       if (
-        unicode &&
+        unicodeMode &&
         hex &&
         isHighSurrogate(hex.result) &&
         str[hex.nextIndex] === '\\' &&
@@ -204,7 +209,7 @@ const readEscapedChar = (
   }
 };
 
-const readSet = (escapedType: string): SetToken | null => {
+const readSet = (escapedType: string): Set | null => {
   switch (escapedType) {
     case 'w':
       return sets.words();
@@ -223,18 +228,69 @@ const readSet = (escapedType: string): SetToken | null => {
   }
 };
 
-function readEscapedToken(str: string, slashIndex: number, inClass: true, unicode: boolean): ReadResult<ClassToken>;
-function readEscapedToken(str: string, slashIndex: number, inClass: false, unicode: boolean): ReadResult<EscapedToken>;
+const isValidUnicodeProperty = (value: string, not: boolean, unicodeMode: 'u' | 'v'): boolean => {
+  if (!unicodePropertyFormat.test(value)) {
+    return false;
+  }
+  const escape = not ? 'P' : 'p';
+  const cacheKey = `${unicodeMode}:${escape}:${value}`;
+  if (unicodePropertyCache.has(cacheKey)) {
+    return unicodePropertyCache.get(cacheKey);
+  }
+  let valid = true;
+  try {
+    RegExp(`\\${escape}{${value}}`, unicodeMode);
+  } catch {
+    valid = false;
+  }
+  unicodePropertyCache.set(cacheKey, valid);
+  return valid;
+};
+
+const readUnicodeProperty = (
+  str: string,
+  slashIndex: number,
+  unicodeMode: 'u' | 'v',
+): ReadResult<UnicodeProperty> => {
+  const not = str[slashIndex + 1] === 'P';
+  const start = slashIndex + 2;
+  const end = str[start] === '{' ? str.indexOf('}', start + 1) : -1;
+  const value = end === -1 ? '' : str.slice(start + 1, end);
+  if (!isValidUnicodeProperty(value, not, unicodeMode)) {
+    throw columnError(str, 'Invalid property name', slashIndex);
+  }
+  return {
+    result: { type: types.UNICODE_PROPERTY, value, not },
+    nextIndex: end + 1,
+  };
+};
+
+function readEscapedToken(
+  str: string,
+  slashIndex: number,
+  inClass: true,
+  unicodeMode: UnicodeMode,
+): ReadResult<ClassToken>;
+function readEscapedToken(
+  str: string,
+  slashIndex: number,
+  inClass: false,
+  unicodeMode: UnicodeMode,
+): ReadResult<EscapedToken>;
 function readEscapedToken(
   str: string,
   slashIndex: number,
   inClass: boolean,
-  unicode: boolean,
+  unicodeMode: UnicodeMode,
 ): ReadResult<EscapedToken> {
   const escapedType = str[slashIndex + 1];
   const setToken = readSet(escapedType);
   if (setToken) {
     return { result: setToken, nextIndex: slashIndex + 2 };
+  }
+
+  if (unicodeMode && (escapedType === 'p' || escapedType === 'P')) {
+    return readUnicodeProperty(str, slashIndex, unicodeMode);
   }
 
   if (inClass) {
@@ -274,7 +330,7 @@ function readEscapedToken(
   }
 
   // Unrecognized or incomplete escapes (e.g. `\a`, `\xZZ`) fall back to the literal character.
-  const decoded = readEscapedChar(str, slashIndex, unicode);
+  const decoded = readEscapedChar(str, slashIndex, unicodeMode);
   return {
     result: {
       type: types.CHAR,
@@ -284,19 +340,19 @@ function readEscapedToken(
   };
 }
 
-const readClassToken = (str: string, index: number, unicode: boolean): ReadResult<ClassToken> => {
+const readClassToken = (str: string, index: number, unicodeMode: UnicodeMode): ReadResult<ClassToken> => {
   if (str[index] === '\\') {
-    return readEscapedToken(str, index, true, unicode);
+    return readEscapedToken(str, index, true, unicodeMode);
   }
 
-  const code = unicode ? str.codePointAt(index) : str.charCodeAt(index);
+  const code = unicodeMode ? str.codePointAt(index) : str.charCodeAt(index);
   return {
     result: { type: types.CHAR, value: code },
     nextIndex: index + (code > 0xFFFF ? 2 : 1),
   };
 };
 
-const tokenizeClassAt = (str: string, index: number, unicode: boolean): [SetTokens, number] => {
+const tokenizeClassAt = (str: string, index: number, unicodeMode: UnicodeMode): [SetTokens, number] => {
   const tokens: SetTokens = [];
   let i = index;
 
@@ -310,15 +366,15 @@ const tokenizeClassAt = (str: string, index: number, unicode: boolean): [SetToke
       break;
     }
 
-    const first = readClassToken(str, i, unicode);
+    const first = readClassToken(str, i, unicodeMode);
     if (
       str[first.nextIndex] === '-' &&
       first.nextIndex + 1 < str.length &&
       str[first.nextIndex + 1] !== ']'
     ) {
-      // Only char-to-char pairs become ranges; predefined sets keep the dash literal.
+      // Only char-to-char pairs become ranges; class escapes keep the dash literal.
       // Either way the second atom is used up, so in `[\d-a-z]` the `a` cannot start a range.
-      const second = readClassToken(str, first.nextIndex + 1, unicode);
+      const second = readClassToken(str, first.nextIndex + 1, unicodeMode);
       if (first.result.type === types.CHAR && second.result.type === types.CHAR) {
         if (first.result.value > second.result.value) {
           throw columnError(str, 'Range out of order in character class', first.nextIndex);
@@ -452,7 +508,7 @@ export const tokenizer = (regexpStr: string, flags?: string): Root => {
   let groupStack: (Group | Root)[] = [];
   let dotAll = !!flags?.includes('s');
   let dotAllStack: boolean[] = [];
-  const unicode = !!flags && (flags.includes('u') || flags.includes('v'));
+  const unicodeMode: UnicodeMode = flags?.includes('v') ? 'v' : flags?.includes('u') ? 'u' : '';
 
   const referenceQueue: ReferenceEntry[] = [];
   let hasNamedGroup = false;
@@ -539,7 +595,7 @@ export const tokenizer = (regexpStr: string, flags?: string): Root => {
             break;
           }
         }
-        const escaped = readEscapedToken(regexpStr, i - 1, false, unicode);
+        const escaped = readEscapedToken(regexpStr, i - 1, false, unicodeMode);
         currentStack.push(escaped.result);
         if (escaped.result.type === types.REFERENCE) {
           referenceQueue.push({
@@ -576,7 +632,7 @@ export const tokenizer = (regexpStr: string, flags?: string): Root => {
         }
 
         // Get all the characters in class.
-        let classTokens = tokenizeClassAt(regexpStr, i, unicode);
+        let classTokens = tokenizeClassAt(regexpStr, i, unicodeMode);
 
         // Advance index past closing ']'.
         i = classTokens[1];
@@ -749,7 +805,7 @@ export const tokenizer = (regexpStr: string, flags?: string): Root => {
 
       // Default is a character that is not `\[](){}?+*^$`.
       default: {
-        const code = unicode ? regexpStr.codePointAt(i - 1) : c.charCodeAt(0);
+        const code = unicodeMode ? regexpStr.codePointAt(i - 1) : c.charCodeAt(0);
         if (code > 0xFFFF) {
           i++;
         }

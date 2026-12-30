@@ -39,7 +39,7 @@ export type Group = Base<types.GROUP, {
 export type SetSource = '.' | '\\w' | '\\W' | '\\d' | '\\D' | '\\s' | '\\S';
 
 export type Set = Base<types.SET, {
-  /** Character class elements (chars, ranges, or nested predefined sets). */
+  /** Character class elements (chars, ranges, nested predefined sets, or Unicode property escapes). */
   set: SetTokens;
   /** Whether the character class is negated (`[^...]`, `\D`, `\W`, `\S`, `.`). */
   not: boolean;
@@ -77,8 +77,14 @@ export type Reference = Base<types.REFERENCE, {
 /** Single literal character represented by its character code. */
 export type Char = ValueType<types.CHAR, number>
 
-export type Token = Group | Position | Set | Repetition | Reference | Char;
+/** Unicode property escape, with the text inside the braces and negation for \P. */
+export type UnicodeProperty = Base<types.UNICODE_PROPERTY, {
+  value: string;
+  not: boolean;
+}>
+
+export type Token = Group | Position | Set | Repetition | Reference | Char | UnicodeProperty;
 export type Tokens = Root | Token;
 
-export type SetToken = Range | Char | Set;
+export type SetToken = Range | Char | Set | UnicodeProperty;
 export type SetTokens = SetToken[];

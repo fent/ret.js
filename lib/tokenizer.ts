@@ -27,12 +27,12 @@ type RepetitionBounds = { min: number, max: number };
 /**
  * Valid opening characters for capture group names.
  */
-const captureGroupFirstChar = /^[a-zA-Z_$]$/i;
+const captureGroupFirstChar = /^[\p{ID_Start}$_]$/u;
 
 /**
  * Valid characters for capture group names.
  */
-const captureGroupChars = /^[a-zA-Z0-9_$]$/i;
+const captureGroupChars = /^[\p{ID_Continue}$\u200C\u200D]$/u;
 
 const unicodePropertyFormat = /^(?:[A-Za-z_]+=)?[A-Za-z0-9_]+$/;
 const unicodePropertyCache = new Map<string, boolean>();
@@ -425,16 +425,28 @@ const readRepetition = (str: string, index: number): MaybeReadResult<RepetitionB
   return { result: { min: min.result, max: max.result }, nextIndex: max.nextIndex + 1 };
 };
 
+// A whole code point of the pattern, or `undefined` at its end.
+const readSourceChar = (str: string, index: number): string | undefined =>
+  index < str.length ? String.fromCodePoint(str.codePointAt(index)) : undefined;
+
 // Group names accept literal characters, and `\uXXXX` and `\u{X...}` escapes (including `\u003E` for `>`),
-// with or without the `u` flag.
+// with or without the `u` flag. Two `\uXXXX` escapes can make up a surrogate pair.
 const readGroupNameChar = (str: string, index: number): ReadResult<string> => {
   if (str[index] === '\\' && str[index + 1] === 'u') {
     const codePoint = str[index + 2] === '{' ? readCodePoint(str, index + 2) : readHex(str, index + 2, 4);
     if (codePoint) {
-      return { result: String.fromCodePoint(codePoint.result), nextIndex: codePoint.nextIndex };
+      const { nextIndex } = codePoint;
+      const isPair = str[index + 2] !== '{' && str[nextIndex] === '\\' && str[nextIndex + 1] === 'u';
+      const low = isPair ? readHex(str, nextIndex + 2, 4) : null;
+      const pair = low && String.fromCharCode(codePoint.result, low.result);
+      if (pair && pair.codePointAt(0) > 0xFFFF) {
+        return { result: pair, nextIndex: low.nextIndex };
+      }
+      return { result: String.fromCodePoint(codePoint.result), nextIndex };
     }
   }
-  return { result: str[index], nextIndex: index + 1 };
+  const char = readSourceChar(str, index);
+  return { result: char, nextIndex: index + (char ? char.length : 1) };
 };
 
 const readGroupName = (str: string, index: number): ReadResult<string> => {
@@ -442,7 +454,7 @@ const readGroupName = (str: string, index: number): ReadResult<string> => {
   if (!first.result || !captureGroupFirstChar.test(first.result)) {
     throw columnError(
       str,
-      `Invalid capture group name, character '${str[index]}' after '<'`,
+      `Invalid capture group name, character '${readSourceChar(str, index)}' after '<'`,
       index + 1,
     );
   }
@@ -463,7 +475,7 @@ const readGroupName = (str: string, index: number): ReadResult<string> => {
 
   throw columnError(
     str,
-    `Unclosed capture group name, expected '>', found '${str[i]}'`,
+    `Unclosed capture group name, expected '>', found '${readSourceChar(str, i)}'`,
     i + 1,
   );
 };

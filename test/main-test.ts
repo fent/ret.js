@@ -876,6 +876,31 @@ describe('Regexp Tokenizer', () => {
       assert.deepStrictEqual(t.stack[0], { type: types.REFERENCE, value: 1, name: 'foo' });
     });
 
+    it('Accepts letters of any alphabet in the names', () => {
+      const names: [string, string][] = [
+        ['a\u00F1o', 'a\u00F1o'],
+        ['\u4F60\u597D', '\u4F60\u597D'],
+        ['\\u4F60\\u{597D}', '\u4F60\u597D'],
+        ['e\u0301', 'e\u0301'],
+        ['a\u200D', 'a\u200D'],
+        ['\u{1D49C}1', '\u{1D49C}1'],
+        ['\\u{1D49C}1', '\u{1D49C}1'],
+        ['\\uD835\\uDC9C1', '\u{1D49C}1'],
+      ];
+      for (const [source, name] of names) {
+        for (const flags of ['', 'u', 'v']) {
+          const pattern = `(?<${source}>a)\\k<${source}>`;
+          assert.deepStrictEqual(Object.keys(new RegExp(pattern, flags).exec('aa').groups), [name]);
+          const result = ret(pattern, flags);
+          assert.deepStrictEqual(result.stack, [
+            { type: types.GROUP, remember: true, name, stack: [char('a')] },
+            { type: types.REFERENCE, value: 1, name },
+          ]);
+          assert.strictEqual(ret.reconstruct(result), `(?<${name}>a)\\k<${name}>`);
+        }
+      }
+    });
+
     it('Treats \\k as literal k when no named groups exist or inside a character class', () => {
       assert.deepStrictEqual(ret('\\k<bar>?+'), {
         type: types.ROOT,

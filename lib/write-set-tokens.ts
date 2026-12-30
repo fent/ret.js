@@ -2,15 +2,18 @@ import { types, Set, Range, Char, SetTokens } from './types';
 import * as sets from './sets-lookup';
 import { SetLookup } from './types/set-lookup';
 
+/** The Unicode flag of a regex: `u`, `v` or neither */
+export type UnicodeMode = '' | 'u' | 'v';
+
 /**
  * Takes character code and returns character to be displayed in a set
  * @param charCode Character code of set element
- * @param vMode Whether the regex has the `v` flag
+ * @param unicodeMode The Unicode flag of the regex
  * @returns The string for the sets character
  */
-export function setChar(charCode: number, vMode = false): string {
+export function setChar(charCode: number, unicodeMode: UnicodeMode): string {
   // With the `v` flag these are syntax errors in a class unless escaped
-  if (vMode && '(){}/|'.includes(String.fromCodePoint(charCode))) {
+  if (unicodeMode === 'v' && '()[{}/|'.includes(String.fromCodePoint(charCode))) {
     return `\\${String.fromCodePoint(charCode)}`;
   }
   return charCode === 94 ? '\\^' :
@@ -51,10 +54,10 @@ function isSameSet(set: SetTokens, { lookup, len }: SetLookup): boolean {
  * Writes the tokens for a set
  * @param set The set to display
  * @param isNested Whether the token is nested inside another set token
- * @param vMode Whether the regex has the `v` flag
+ * @param unicodeMode The Unicode flag of the regex
  * @returns The tokens for the set
  */
-export function writeSetTokens(set: Set, isNested = false, vMode = false): string {
+export function writeSetTokens(set: Set, isNested: boolean, unicodeMode: UnicodeMode): string {
   if (set.source) {
     return set.source;
   }
@@ -74,7 +77,7 @@ export function writeSetTokens(set: Set, isNested = false, vMode = false): strin
   let tokenString = '';
   for (let i = 0; i < set.set.length; i++) {
     const subset = set.set[i];
-    tokenString += writeSetToken(subset, vMode);
+    tokenString += writeSetToken(subset, unicodeMode);
   }
   const contents = `${set.not ? '^' : ''}${tokenString}`;
   return isNested ? contents : `[${contents}]`;
@@ -85,11 +88,11 @@ export function writeSetTokens(set: Set, isNested = false, vMode = false): strin
  * @param set The set token to display
  * @returns The token as a string
  */
-function writeSetToken(set: Range | Char | Set, vMode: boolean): string {
+function writeSetToken(set: Range | Char | Set, unicodeMode: UnicodeMode): string {
   if (set.type === types.CHAR) {
-    return setChar(set.value, vMode);
+    return setChar(set.value, unicodeMode);
   } else if (set.type === types.RANGE) {
-    return `${setChar(set.from, vMode)}-${setChar(set.to, vMode)}`;
+    return `${setChar(set.from, unicodeMode)}-${setChar(set.to, unicodeMode)}`;
   }
-  return writeSetTokens(set, true, vMode);
+  return writeSetTokens(set, true, unicodeMode);
 }

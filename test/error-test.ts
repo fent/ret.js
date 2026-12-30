@@ -53,6 +53,15 @@ describe('Regexp Tokenizer Errors', () => {
     testThrow('(?<1year>\\d{4})', "Invalid capture group name, character '1' after '<' at column 4");
   });
 
+  it('Characters that are not letters in group names', () => {
+    testThrow('(?<\u{1F600}>a)', "Invalid capture group name, character '\u{1F600}' after '<' at column 4");
+    testThrow('(?<\u0301>a)', "Invalid capture group name, character '\u0301' after '<' at column 4");
+    testThrow('(?<a\u{1F600}>b)', "Unclosed capture group name, expected '>', found '\u{1F600}' at column 5");
+    // Half of a surrogate pair.
+    testThrow('(?<\\uD835>a)', "Invalid capture group name, character '\\' after '<' at column 4");
+    testThrow('(?<\\uD835\\u0061>a)', "Invalid capture group name, character '\\' after '<' at column 4");
+  });
+
   it('Unclosed group name', () => {
     testThrow('(?<foo\\d{4})', "Unclosed capture group name, expected '>', found '\\' at column 7");
   });
@@ -105,9 +114,9 @@ describe('Regexp Tokenizer Errors', () => {
   });
 
   it('Invalid code point escapes in group names', () => {
-    // Empty, not hex, not closed, above 0x10FFFF, and not ASCII.
+    // Empty, not hex, not closed, above 0x10FFFF, and not a letter.
     // 0x10061 and 0x110061 must not be cut down to 0x61 (`a`), or 0x1003E to 0x3E (`>`).
-    for (const escape of ['\\u{}', '\\u{zz}', '\\u{61', '\\u{110061}', '\\u{4F60}', '\\u{10061}']) {
+    for (const escape of ['\\u{}', '\\u{zz}', '\\u{61', '\\u{110061}', '\\u{1F600}', '\\u{10061}']) {
       testThrow(`(?<${escape}>x)`, "Invalid capture group name, character '\\' after '<' at column 4");
       testThrow(`(?<a${escape}>x)`, "Unclosed capture group name, expected '>', found '\\' at column 5");
     }

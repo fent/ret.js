@@ -138,6 +138,12 @@ describe('Regexp Tokenizer Errors', () => {
     testThrow('[\\W--\\x-Ax]', 'Range out of order in character class at column 7');
   });
 
+  it('Numbers out of order in quantifier', () => {
+    testThrow('a{3,1}', 'Numbers out of order in quantifier at column 1');
+    testThrow('(?:ab|c{10,9}?)', 'Numbers out of order in quantifier at column 7');
+    testThrow('{3,1}', 'Nothing to repeat at column 0');
+  });
+
   it('Invalid Unicode code-point escapes in u/v mode', () => {
     testThrow('\\u{}', 'Invalid Unicode escape at column 0', 'u');
     testThrow('\\u{', 'Invalid Unicode escape at column 0', 'u');

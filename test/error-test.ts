@@ -157,6 +157,8 @@ describe('Regexp Tokenizer Errors', () => {
       ['\\P{Script=Greek=Latin}', 0],
       ['\\p{Script=Old-Italic}', 0],
       ['\\P{L\n}', 0],
+      ['\\p{NotAProperty}', 0],
+      ['[\\p{NotAProperty}]', 1],
     ];
 
     for (const flags of ['u', 'v']) {
@@ -168,6 +170,11 @@ describe('Regexp Tokenizer Errors', () => {
         });
       }
     }
+
+    it('Rejects v-only properties in u mode and negated properties of strings in v mode', () => {
+      testThrow('\\p{RGI_Emoji}', 'Invalid property name at column 0', 'u');
+      testThrow('\\P{RGI_Emoji}', 'Invalid property name at column 0', 'v');
+    });
   });
 
   it('Invalid Unicode code-point escapes in u/v mode', () => {

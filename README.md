@@ -207,7 +207,7 @@ Represents a single character token. `value` is the character code. This might s
 
 ### UNICODE_PROPERTY
 
-Represents a [Unicode property escape](https://github.com/tc39/proposal-regexp-unicode-property-escapes) inside or outside a character class when the `u` or `v` flag is set. `value` is the text inside the braces as written, and `not` is `true` for `\P{...}` and `false` for `\p{...}`. ret.js checks the escape syntax only; property names and values are not checked against the Unicode tables.
+Represents a [Unicode property escape](https://github.com/tc39/proposal-regexp-unicode-property-escapes) inside or outside a character class when the `u` or `v` flag is set. `value` is the text inside the braces as written, and `not` is `true` for `\P{...}` and `false` for `\p{...}`. Property names and values are validated against the host JavaScript engine for `u` and `v` mode.
 
 ```js
 // \p{Script=Greek}

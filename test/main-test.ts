@@ -133,12 +133,16 @@ describe('Regexp Tokenizer', () => {
       });
     });
 
-    it('Accepts syntactically valid names and values without looking them up', () => {
-      for (const value of ['Value_2', '2', 'Name_=Value_2']) {
-        const pattern = `\\p{${value}}`;
-        assert.throws(() => new RegExp(pattern, 'u'), SyntaxError);
-        assert.deepStrictEqual(ret(pattern, 'u').stack, [{ ...letter, value }]);
-      }
+    it('Supports v-mode properties of strings and repeated property lookups', () => {
+      assert.deepStrictEqual(ret('\\p{RGI_Emoji}\\p{L}\\p{L}', 'v'), {
+        type: types.ROOT,
+        flags: 'v',
+        stack: [
+          { type: types.UNICODE_PROPERTY, value: 'RGI_Emoji', not: false },
+          letter,
+          letter,
+        ],
+      });
     });
   });
 

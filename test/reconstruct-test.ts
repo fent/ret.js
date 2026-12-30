@@ -648,20 +648,19 @@ describe('Regexp Reconstruction', () => {
           assert.deepStrictEqual(reconstruct(ret('a\\]', 'i')), 'a]');
         });
       });
+      describe('Character class in v mode', () => {
+        it('Keeps the escapes that are required there', () => {
+          for (const src of ['[\\(\\)]', '[\\[]', '[\\{\\}]', '[\\/\\|]', '[^\\(-\\)]', '(a|[\\(])+']) {
+            assert.strictEqual(reconstruct(ret(src, 'v')), src);
+          }
+          assert.strictEqual(reconstruct(ret('[\\(]', 'u')), '[(]');
+        });
+      });
       describe('Reconstructs astral Unicode characters and ranges', () => {
         it('Preserves supplementary code points', () => {
           assert.deepStrictEqual(reconstruct(ret('😀+[😀-🙏]', 'u')), '😀+[😀-🙏]');
         });
       });
     });
-  });
-});
-
-describe('character class in v mode', () => {
-  it('keeps the escapes that are required there', () => {
-    for (const src of ['[\\(\\)]', '[\\[]', '[\\{\\}]', '[\\/\\|]', '[^\\(-\\)]', '(a|[\\(])+']) {
-      assert.strictEqual(reconstruct(ret(src, 'v')), src);
-    }
-    assert.strictEqual(reconstruct(ret('[\\(]', 'u')), '[(]');
   });
 });

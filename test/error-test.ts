@@ -32,6 +32,38 @@ describe('Regexp Tokenizer Errors', () => {
     });
   });
 
+  describe('Repetition of an assertion', () => {
+    const cases: [string, number, string[]][] = [
+      ['^*foo', 1, ['', 'u', 'v']],
+      ['foo$+', 4, ['', 'u', 'v']],
+      ['foo|\\b?bar', 6, ['', 'u', 'v']],
+      ['(a\\B{2,3})', 4, ['', 'u', 'v']],
+      ['(?<=a)*b', 6, ['', 'u', 'v']],
+      ['(?<!a|b)??c', 8, ['', 'u', 'v']],
+      ['(?=a)*b', 5, ['u', 'v']],
+      ['(?!a|b){2}c', 7, ['u', 'v']],
+    ];
+
+    for (const [pattern, column, flagsList] of cases) {
+      for (const flags of flagsList) {
+        it(`Rejects ${pattern} with flags '${flags}'`, () => {
+          assert.throws(() => new RegExp(pattern, flags), SyntaxError);
+          testThrow(pattern, `Nothing to repeat at column ${column}`, flags);
+        });
+      }
+    }
+
+    it('Accepts a lookahead without the u or v flag, and a group around an assertion', () => {
+      const valid: [string, string][] = [
+        ['(?=a)*b', ''], ['(?!a|b){2}c', ''], ['(^)*a', 'u'], ['(?:(?<=a))?b', 'v'],
+      ];
+      for (const [pattern, flags] of valid) {
+        assert.doesNotThrow(() => new RegExp(pattern, flags));
+        assert.strictEqual(ret.reconstruct(ret(pattern, flags)), pattern);
+      }
+    });
+  });
+
   describe('Bad grouping', () => {
     it('unmatched', () => {
       testThrow('hey(yoo))', 'Unmatched ) at column 8');

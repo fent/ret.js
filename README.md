@@ -223,7 +223,7 @@ Represents a [Unicode property escape](https://github.com/tc39/proposal-regexp-u
 ret.js will throw errors if given a string with an invalid regular expression. All possible errors are
 
 * Invalid group. When a group with an immediate `?` character is followed by an invalid character. It can only be followed by `:`, `=`, `!`, `<=`, `<!`, `<` and a group name, or modifier flags (`i`, `m`, `s`, optionally with `-`). Example: `/(?_abc)/`
-* Nothing to repeat. Thrown when a repetitional token is used as the first token in the current clause (at the beginning of a regexp or group, or right after a pipe), or immediately following an already lazy repetitional. Example: `/foo|?bar/`, `/{1,3}foo|bar/`, `/foo(+bar)/`, `/foo+??/`
+* Nothing to repeat. Thrown when a repetitional token is used as the first token in the current clause (at the beginning of a regexp or group, or right after a pipe), immediately following an already lazy repetitional, or after a position (`^`, `$`, `\b`, `\B`), a lookbehind, or, in `u` or `v` mode, a lookahead. Example: `/foo|?bar/`, `/{1,3}foo|bar/`, `/foo(+bar)/`, `/foo+??/`, `/^*foo/`, `/(?<=foo)+/`
 * Unmatched ). A group was not opened, but was closed. Example: `/hello)2u/`
 * Unterminated group. A group was not closed. Example: `/(1(23)4/`
 * Unterminated character class. A custom character set was not closed. Example: `/[abc/`

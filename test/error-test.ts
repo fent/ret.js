@@ -163,6 +163,48 @@ describe('Regexp Tokenizer Errors', () => {
     testThrow('(?<foo>a)\\k<foo', "Unclosed capture group name, expected '>', found 'undefined' at column 16");
   });
 
+  describe('Strict escapes in u mode', () => {
+    const cases: [string, string][] = [
+      ['\\a', 'Invalid escape at column 0'],
+      ['😀\\-', 'Invalid escape at column 2'],
+      ['a\\x4', 'Invalid escape at column 1'],
+      ['\\c', 'Invalid Unicode escape at column 0'],
+      ['\\c1', 'Invalid Unicode escape at column 0'],
+      ['\\00', 'Invalid decimal escape at column 0'],
+      ['\\01', 'Invalid decimal escape at column 0'],
+      ['\\08', 'Invalid decimal escape at column 0'],
+      ['a\\1', 'Invalid escape at column 1'],
+      ['(a)\\12', 'Invalid escape at column 3'],
+      ['\\2(a)', 'Invalid escape at column 0'],
+      ['[\\B]', 'Invalid escape at column 1'],
+      ['[\\k<a>](?<a>a)', 'Invalid escape at column 1'],
+      ['[\\01]', 'Invalid class escape at column 1'],
+      ['[\\09]', 'Invalid class escape at column 1'],
+      ['[\\1](a)', 'Invalid class escape at column 1'],
+      ['[\\7]', 'Invalid class escape at column 1'],
+      ['[\\8]', 'Invalid escape at column 1'],
+      ['[\\9]', 'Invalid escape at column 1'],
+      ['[\\c]', 'Invalid Unicode escape at column 1'],
+      ['[\\c1]', 'Invalid Unicode escape at column 1'],
+      ['[\\c_]', 'Invalid Unicode escape at column 1'],
+      ['[a-\\xZZ]', 'Invalid escape at column 3'],
+      ['a\\u12', 'Invalid Unicode escape at column 1'],
+      ['[\\u004G]', 'Invalid Unicode escape at column 1'],
+      ['[\\u{}]', 'Invalid Unicode escape at column 1'],
+      ['\\k', 'Invalid named reference at column 1'],
+      ['\\k<>', "Invalid capture group name, character '>' after '<' at column 4"],
+      ['\\k<a>', 'Invalid named capture referenced'],
+      ['(?<a>a)\\k<b>', 'Invalid named capture referenced'],
+    ];
+
+    for (const [pattern, message] of cases) {
+      it(`Rejects ${pattern} with u`, () => {
+        assert.throws(() => new RegExp(pattern, 'u'), SyntaxError);
+        testThrow(pattern, message, 'u');
+      });
+    }
+  });
+
   it('Range out of order in character class', () => {
     testThrow('[z-a]', 'Range out of order in character class at column 2');
     testThrow('[9-0]', 'Range out of order in character class at column 2');

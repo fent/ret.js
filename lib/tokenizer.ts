@@ -425,6 +425,13 @@ const readRepetition = (str: string, index: number): MaybeReadResult<RepetitionB
   return { result: { min: min.result, max: max.result }, nextIndex: max.nextIndex + 1 };
 };
 
+// `^`, `$`, `\b`, `\B` and lookbehinds cannot be repeated.
+// A lookahead can, but only without the `u` or `v` flag.
+const isRepeatable = (token: Token, unicodeMode: UnicodeMode): boolean =>
+  token.type === types.GROUP ?
+    !token.lookBehind && !(unicodeMode && (token.followedBy || token.notFollowedBy)) :
+    token.type !== types.POSITION;
+
 // Group names accept literal characters, and `\uXXXX` and `\u{X...}` escapes (including `\u003E` for `>`),
 // with or without the `u` flag.
 const readGroupNameChar = (str: string, index: number): ReadResult<string> => {
@@ -518,7 +525,7 @@ export const tokenizer = (regexpStr: string, flags?: string): Root => {
     columnError(regexpStr, 'Nothing to repeat', col - 1);
 
   const pushRepetition = (min: number, max: number, col: number) => {
-    if (currentStack.length === 0) {
+    if (currentStack.length === 0 || !isRepeatable(currentStack[currentStack.length - 1], unicodeMode)) {
       throw repeatError(col);
     }
     if (min > max) {

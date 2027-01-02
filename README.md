@@ -229,6 +229,9 @@ ret.js will throw errors if given a string with an invalid regular expression. A
 * Unterminated character class. A custom character set was not closed. Example: `/[abc/`
 * Range out of order in character class. A range inside `[...]` has a start character code greater than its end character code. Example: `/[z-a]/`
 * Numbers out of order in quantifier. A `{n,m}` quantifier has a minimum greater than its maximum. Example: `/a{3,1}/`
+* Invalid escape. In `u` mode, an escape is disallowed or malformed, or a decimal reference has no corresponding capture group. Example: `/\a/u` or `/\2(a)/u`
+* Invalid Unicode escape. A brace-enclosed `\u{...}` escape is malformed or exceeds `0x10FFFF` in `u` or `v` mode, or a `\u` escape in `u` mode lacks four hex digits. Example: `/\u{110000}/u` or `/\u123/u`
+* Invalid named reference / Invalid named capture referenced. Outside a class, `\k` lacks `<` or names a group that does not exist, in `u` mode or when the pattern has a named group. Malformed names use the capture group name errors. Examples: `/\k/u`, `/(?<a>a)\k<b>/u`
 * Invalid property name. In `u` or `v` mode, `\p` and `\P` require a brace-enclosed property value or `Name=Value` pair. Example: `/\p{Script=}/u`
 
 # Regular Expression Syntax
@@ -237,7 +240,7 @@ ret.js will throw errors if given a string with an invalid regular expression. A
 
 ### Partial support
 * Named capturing groups `(?<name>...)`: ASCII identifier names only (non-ASCII Unicode names are rejected).
-* Flags: `u`/`v` mode supports `\u{...}` code-point escapes, surrogate pairs, and Unicode property escapes, but strict escape validation and `v`-mode set operations are not implemented yet.
+* Flags: `u`/`v` mode supports `\u{...}` code-point escapes, surrogate pairs, and Unicode property escapes, and `u` mode throws for unknown, incomplete or octal escapes and for references to groups that do not exist. Strict escape validation in `v` mode and `v`-mode set operations are not implemented yet.
 
 ### Not supported yet
 * `v`-mode character class set operations (e.g. `[[a-z]--[aeiou]]`)

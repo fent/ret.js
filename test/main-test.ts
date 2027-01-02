@@ -1667,6 +1667,47 @@ describe('Regexp Tokenizer', () => {
   });
 
   describe('Character escapes', () => {
+    describe('Strict escapes in u mode', () => {
+      const cases: [string, string][] = [
+        [String.raw`\^\$\\\.\*\+\?\(\)\[\]\{\}\|\/`, String.raw`\^\$\\\.\*\+\?\(\)\[\]\{\}\|/`],
+        [String.raw`[\-\b\0\cA\x41\u0042\u{43}]`, '[\\-\b\0\x01ABC]'],
+        [String.raw`\0\cZ\x41\u0042\u{0}\u{10FFFF}`, '\0\x1aAB\0\u{10FFFF}'],
+        [String.raw`\b\d\D\w\W\s\S\B`, String.raw`\b\d\D\w\W\s\S\B`],
+        [String.raw`\2(a)(b)\1`, String.raw`\2(a)(b)\1`],
+        [String.raw`\10()()()()()()()()()()`, String.raw`\10()()()()()()()()()()`],
+        [String.raw`\k<\u0061>(?<a>b)\k<a>`, String.raw`\k<a>(?<a>b)\k<a>`],
+      ];
+
+      for (const [pattern, reconstructed] of cases) {
+        it(`Accepts ${JSON.stringify(pattern)} with u`, () => {
+          assert.doesNotThrow(() => new RegExp(pattern, 'u'));
+          assert.strictEqual(ret.reconstruct(ret(pattern, 'u')), reconstructed);
+        });
+      }
+
+      const legacyCases: [string, string][] = [
+        [String.raw`\a\-\x4\01\8\k<a>`, 'a-x4\x018k<a>'],
+        [String.raw`[\B\1\9\09\c1\c_]`, '[B\x019\x009\x11\x1f]'],
+      ];
+
+      for (const [pattern, reconstructed] of legacyCases) {
+        it(`Keeps accepting ${JSON.stringify(pattern)} without flags and with v`, () => {
+          assert.doesNotThrow(() => new RegExp(pattern));
+          assert.throws(() => new RegExp(pattern, 'v'), SyntaxError);
+          const tokens = ret(pattern);
+          assert.strictEqual(ret.reconstruct(tokens), reconstructed);
+          const { stack } = tokens;
+          assert.deepStrictEqual(ret(pattern, 'v'), { type: types.ROOT, flags: 'v', stack });
+        });
+      }
+
+      it('Accepts an escaped dash after a nested class with v', () => {
+        const pattern = String.raw`[[a-z]\-]`;
+        assert.doesNotThrow(() => new RegExp(pattern, 'v'));
+        assert.doesNotThrow(() => ret(pattern, 'v'));
+      });
+    });
+
     it('Decodes hex, unicode, control, and whitespace escapes', () => {
       const t = ret('\\x4a\\x4A\\u00a3\\cA\\cb\\0\\t\\n\\v\\f\\r');
       assert.deepStrictEqual(t, {

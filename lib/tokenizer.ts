@@ -15,7 +15,7 @@ import * as sets from './sets';
 import { UnicodeMode } from './write-set-tokens';
 
 type ReferenceEntry =
-  | { reference: Reference, stack: Token[], index: number, digits: string }
+  | { reference: Reference, stack: Token[], index: number, digits: string, slashIndex: number }
   | { reference: Reference, stack: Token[], index: number, raw: string }
   | { error: SyntaxError };
 type ReadResult<T> = { result: T, nextIndex: number };
@@ -154,6 +154,9 @@ const readEscapedChar = (
 ): MaybeReadResult<number> => {
   // Octal escapes like `\0`, `\033`, or `\12` inside a class.
   if (isOctalCode(str.charCodeAt(slashIndex + 1))) {
+    if (unicodeMode === 'u' && (str[slashIndex + 1] !== '0' || isDigitCode(str.charCodeAt(slashIndex + 2)))) {
+      return null;
+    }
     return readOctal(str, slashIndex + 1);
   }
 
@@ -265,6 +268,9 @@ const readUnicodeProperty = (
   };
 };
 
+const isUnicodeIdentityEscape = (char: string, inClass: boolean): boolean =>
+  '^$\\.*+?()[]{}|/'.includes(char) || (inClass && char === '-');
+
 function readEscapedToken(
   str: string,
   slashIndex: number,
@@ -307,7 +313,7 @@ function readEscapedToken(
     }
 
     // Outside character classes, decimal escapes are parsed as references first
-    // and only normalized to chars later if there are not enough capture groups.
+    // and only normalized to chars outside u mode if there are not enough capture groups.
     if (escapedType !== '0') {
       const reference = readNumber(str, slashIndex + 1);
       if (reference) {
@@ -320,17 +326,23 @@ function readEscapedToken(
   }
 
   if (escapedType === 'c') {
-    // `\c` and a letter is a control char (`\cJ` is LF). Inside a class a digit or `_` also works.
+    // `\c` and a letter is a control char (`\cJ` is LF).
+    // Inside a class outside u mode, a digit or `_` also works.
     const code = str.charCodeAt(slashIndex + 2);
-    if (isLetterCode(code) || (inClass && (isDigitCode(code) || code === 95))) {
+    if (isLetterCode(code) || (unicodeMode !== 'u' && inClass && (isDigitCode(code) || code === 95))) {
       return { result: { type: types.CHAR, value: code % 32 }, nextIndex: slashIndex + 3 };
     }
-    // Otherwise the backslash is a plain char, and `c` is read again as itself.
-    return { result: { type: types.CHAR, value: 92 }, nextIndex: slashIndex + 1 };
+    if (unicodeMode !== 'u') {
+      // Otherwise the backslash is a plain char, and `c` is read again as itself.
+      return { result: { type: types.CHAR, value: 92 }, nextIndex: slashIndex + 1 };
+    }
   }
 
-  // Unrecognized or incomplete escapes (e.g. `\a`, `\xZZ`) fall back to the literal character.
   const decoded = readEscapedChar(str, slashIndex, unicodeMode);
+  if (unicodeMode === 'u' && !decoded && !isUnicodeIdentityEscape(escapedType, inClass)) {
+    throw columnError(str, escapedType === 'u' ? 'Invalid Unicode escape' : 'Invalid escape', slashIndex);
+  }
+  // Outside u mode, unrecognized or incomplete escapes (e.g. `\a`, `\xZZ`) fall back to the literal character.
   return {
     result: {
       type: types.CHAR,
@@ -479,6 +491,7 @@ const readGroupName = (str: string, index: number): ReadResult<string> => {
 // mode, `\k` is only a named back-reference (or syntax error) if at least one named
 // capturing group exists anywhere in the pattern (including after `\k`); otherwise
 // `\k` is a literal `k`.
+// In `u` mode, `\k` always starts a named back-reference.
 const readNamedReference = (
   str: string,
   index: number,
@@ -589,6 +602,9 @@ export const tokenizer = (regexpStr: string, flags?: string): Root => {
         if (regexpStr[i] === 'k') {
           const parsed = readNamedReference(regexpStr, i);
           if ('error' in parsed) {
+            if (unicodeMode === 'u') {
+              throw parsed.error;
+            }
             referenceQueue.push(parsed);
           } else {
             currentStack.push(parsed.result);
@@ -610,6 +626,7 @@ export const tokenizer = (regexpStr: string, flags?: string): Root => {
             stack: currentStack,
             index: currentStack.length - 1,
             digits: regexpStr.slice(i, escaped.nextIndex),
+            slashIndex: i - 1,
           });
         }
         i = escaped.nextIndex;
@@ -829,7 +846,7 @@ export const tokenizer = (regexpStr: string, flags?: string): Root => {
     throw regexpError(regexpStr, 'Unterminated group');
   }
 
-  updateReferences(referenceQueue, groupCount, hasNamedGroup);
+  updateReferences(referenceQueue, groupCount, hasNamedGroup, regexpStr, unicodeMode);
   if (hasNamedGroup) {
     updateNamedReferences(referenceQueue, start, regexpStr);
   }
@@ -909,17 +926,29 @@ function updateNamedReferences(
  * See: https://github.com/fent/ret.js/pull/39#issuecomment-1006475703
  * See: https://github.com/fent/ret.js/issues/38
  */
-function updateReferences(referenceQueue: ReferenceEntry[], groupCount: number, hasNamedGroup: boolean) {
+function updateReferences(
+  referenceQueue: ReferenceEntry[],
+  groupCount: number,
+  hasNamedGroup: boolean,
+  regexpStr: string,
+  unicodeMode: UnicodeMode,
+) {
   // Walk backward so expanding either kind of reference leaves earlier indexes intact.
   for (let i = referenceQueue.length - 1; i >= 0; i--) {
     const elem = referenceQueue[i];
     if ('error' in elem) continue;
     if ('raw' in elem) {
-      // Without named groups, \k is a literal k in non-u/v regexes.
+      // Without named groups, \k is a literal k outside u mode.
       if (!hasNamedGroup) {
+        if (unicodeMode === 'u') {
+          throw regexpError(regexpStr, 'Invalid named capture referenced');
+        }
         replaceWithChars(elem.reference, elem.stack, elem.index, Array.from(elem.raw, ch => ch.charCodeAt(0)));
       }
     } else if (groupCount < elem.reference.value) {
+      if (unicodeMode === 'u') {
+        throw columnError(regexpStr, 'Invalid escape', elem.slashIndex);
+      }
       // If there is nothing to reference then turn this into char tokens:
       // an octal escape of up to three digits, or a lone `8` or `9`,
       // followed by the rest of the digits as plain chars.

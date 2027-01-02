@@ -1,41 +1,41 @@
 import { types, Root, Token, Tokens, Group, Range } from './types';
-import { writeSetTokens, setChar } from './write-set-tokens';
+import { writeSetTokens, setChar, UnicodeMode } from './write-set-tokens';
 
-const reduceStack = (stack: Token[], unicode: boolean): string => {
+const reduceStack = (stack: Token[], unicodeMode: UnicodeMode): string => {
   let str = '';
   for (let i = 0; i < stack.length; i++) {
-    str += writeToken(stack[i], unicode);
+    str += writeToken(stack[i], unicodeMode);
   }
   return str;
 };
 
-const createAlternate = (token: Root | Group, unicode: boolean): string => {
+const createAlternate = (token: Root | Group, unicodeMode: UnicodeMode): string => {
   if ('options' in token) {
     let str = '';
     for (let i = 0; i < token.options.length; i++) {
       if (i > 0) {
         str += '|';
       }
-      str += reduceStack(token.options[i], unicode);
+      str += reduceStack(token.options[i], unicodeMode);
     }
     return str;
   } else if ('stack' in token) {
-    return reduceStack(token.stack, unicode);
+    return reduceStack(token.stack, unicodeMode);
   } else {
     throw new Error(`options or stack must be Root or Group token`);
   }
 };
 
-const writeToken = (token: Tokens | Range, unicode: boolean): string => {
+const writeToken = (token: Tokens | Range, unicodeMode: UnicodeMode): string => {
   switch (token.type) {
     case types.ROOT:
-      return createAlternate(token, unicode);
+      return createAlternate(token, unicodeMode);
     case types.CHAR: {
       const c = String.fromCodePoint(token.value);
       // Note that the escaping for characters inside classes is handled
       // in the write-set-tokens module so '-' is not escaped here.
       // A lone ']' is only a syntax error with the `u` or `v` flag.
-      return (/[[\\{}$^.|?*+()]/.test(c) || (unicode && c === ']') ? '\\' : '') + c;
+      return (/[[\\{}$^.|?*+()]/.test(c) || (!!unicodeMode && c === ']') ? '\\' : '') + c;
     }
     case types.POSITION:
       if (token.value === '^' || token.value === '$') {
@@ -46,7 +46,7 @@ const writeToken = (token: Tokens | Range, unicode: boolean): string => {
     case types.REFERENCE:
       return token.name ? `\\k<${token.name}>` : `\\${token.value}`;
     case types.SET:
-      return writeSetTokens(token);
+      return writeSetTokens(token, false, unicodeMode);
     case types.UNICODE_PROPERTY:
       return `\\${token.not ? 'P' : 'p'}{${token.value}}`;
     case types.GROUP: {
@@ -71,7 +71,7 @@ const writeToken = (token: Tokens | Range, unicode: boolean): string => {
             token.followedBy ? `${lookaround}=` :
               token.notFollowedBy ? `${lookaround}!` :
                 modifier ? `?${modifier}:` : '?:';
-      return `(${prefix}${createAlternate(token, unicode)})`;
+      return `(${prefix}${createAlternate(token, unicodeMode)})`;
     }
     case types.REPETITION: {
       const { min, max } = token;
@@ -92,15 +92,18 @@ const writeToken = (token: Tokens | Range, unicode: boolean): string => {
       if (token.lazy) {
         endWith += '?';
       }
-      return `${writeToken(token.value, unicode)}${endWith}`;
+      return `${writeToken(token.value, unicodeMode)}${endWith}`;
     }
     case types.RANGE:
-      return `${setChar(token.from)}-${setChar(token.to)}`;
+      return `${setChar(token.from, unicodeMode)}-${setChar(token.to, unicodeMode)}`;
     default:
       throw new Error(`Invalid token type ${token}`);
   }
 };
 
 /** Reconstructs a regular expression string from a token. */
-export const reconstruct = (token: Tokens | Range): string =>
-  writeToken(token, token.type === types.ROOT && !!token.flags && /[uv]/.test(token.flags));
+export const reconstruct = (token: Tokens | Range): string => {
+  const flags = (token.type === types.ROOT && token.flags) || '';
+  const unicodeMode = flags.includes('v') ? 'v' : flags.includes('u') ? 'u' : '';
+  return writeToken(token, unicodeMode);
+};

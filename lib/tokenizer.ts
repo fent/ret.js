@@ -12,6 +12,7 @@ import {
   UnicodeProperty,
 } from './types';
 import * as sets from './sets';
+import { UnicodeMode } from './write-set-tokens';
 
 type ReferenceEntry =
   | { reference: Reference, stack: Token[], index: number, digits: string }
@@ -21,7 +22,6 @@ type ReadResult<T> = { result: T, nextIndex: number };
 type MaybeReadResult<T> = ReadResult<T> | null;
 type ClassToken = Char | Set | UnicodeProperty;
 type EscapedToken = ClassToken | Position | Reference;
-type UnicodeMode = '' | 'u' | 'v';
 type RepetitionBounds = { min: number, max: number };
 
 /**

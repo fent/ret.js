@@ -1679,7 +1679,7 @@ describe('Regexp Tokenizer', () => {
       ];
 
       for (const [pattern, reconstructed] of cases) {
-        it(`Accepts ${JSON.stringify(pattern)} with u`, () => {
+        it(`Accepts ${pattern} with u`, () => {
           assert.doesNotThrow(() => new RegExp(pattern, 'u'));
           assert.strictEqual(ret.reconstruct(ret(pattern, 'u')), reconstructed);
         });
@@ -1691,7 +1691,7 @@ describe('Regexp Tokenizer', () => {
       ];
 
       for (const [pattern, reconstructed] of legacyCases) {
-        it(`Keeps accepting ${JSON.stringify(pattern)} without flags and with v`, () => {
+        it(`Keeps accepting ${pattern} without flags and with v`, () => {
           assert.doesNotThrow(() => new RegExp(pattern));
           assert.throws(() => new RegExp(pattern, 'v'), SyntaxError);
           const tokens = ret(pattern);
